@@ -1,0 +1,20 @@
+// From group 16, API, and the clients that call it. The API server is exempt from the limit of
+// five dependencies: it routes every request of the client API.
+
+apiServer -> clientApi "Implements the client API of"
+apiServer -> authn "Authenticates callers with"
+apiServer -> authz "Checks rights with"
+apiServer -> namespaceOps "Creates, links, renames, moves and copies through"
+apiServer -> deleteJob "Deletes through"
+apiServer -> pathResolver "Resolves paths and lists directories with"
+apiServer -> contentService "Reads and writes content through"
+apiServer -> tagService "Changes tags through"
+apiServer -> relationshipService "Changes relationships through"
+apiServer -> queryCoordinator "Runs query pipelines through"
+apiServer -> indexCatalog "Creates indexes on request in"
+apiServer -> pluginHost "Adds and removes plugins in"
+apiServer -> adminOps "Runs admin requests through"
+nodeAssembly -> nodeConfig "Reads the node's settings with"
+nodeAssembly -> runtime "Starts every state machine on"
+clientSession -> apiServer "Sends requests to"
+adminCommands -> apiServer "Sends admin requests to"

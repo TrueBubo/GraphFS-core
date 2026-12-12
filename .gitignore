@@ -1,1 +1,9 @@
 .idea/
+
+# Agent skills installed locally with the skills CLI
+.agents/
+.claude/
+skills-lock.json
+
+# Private notes and meeting transcripts
+private/

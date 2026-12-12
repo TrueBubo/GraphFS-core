@@ -1,0 +1,23 @@
+dynamic node "D1-CreateFile" "Creating /projects/x/data.csv with DCAT-AP tags and k = 3: a new object, its group, its edge and its tags; the index follows later." {
+    clientLibrary -> apiServer "create /projects/x/data.csv with tags, k = 3"
+    apiServer -> authn "Who is calling?"
+    apiServer -> authz "May the user create in /projects/x?"
+    authz -> pathResolver "Ancestors of /projects/x"
+    apiServer -> namespaceOps "Create data.csv under /projects/x"
+    namespaceOps -> pathResolver "/projects/x is 3#7"
+    namespaceOps -> objectService "Create a file object"
+    objectService -> idAllocator "New ObjectId: 7#12"
+    objectService -> placementPolicy "3 targets on 2 racks: nodes 1, 3, 4"
+    objectService -> raftHost "Start the group of 7#12 on nodes 1, 3, 4"
+    raftHost -> raftLog "Persist the first entry on each replica"
+    raftLog -> objectStore "Write it"
+    namespaceOps -> twoPhaseCommit "Add the edge 3#7 -data.csv-> 7#12 on both ends"
+    apiServer -> tagService "Add dcat:keyword, dct:title and the rest"
+    tagService -> schemaValidator "Are the mandatory DCAT-AP properties there?"
+    tagService -> objectService "Commit the tags"
+    objectService -> consistency "At QUORUM"
+    consistency -> raftHost "Commit on 2 of 3: metadata version 2"
+    indexRouter -> changeFeed "New tags of 7#12"
+    indexRouter -> indexChunk "Add the entries, at the eventual level"
+    autoLayout lr
+}
