@@ -3,7 +3,7 @@
 Most values in GraphFS are numbers or strings underneath: node IDs, inode numbers, versions,
 timestamps, sizes, names. As raw `Int`, `Long` and `String`, the compiler cannot tell a node ID
 from a disk ID, or a local inode from a global one. Each such mix-up is a bug that shows only on
-another node or after a move. This document gives each meaning its own Kotlin type, so that
+another node or after a migration. This document gives each meaning its own Kotlin type, so that
 mixing two of them up does not compile.
 
 It is a proposal for the shared model module. The code below compiles as it stands (Kotlin 2.4,
@@ -80,14 +80,14 @@ interface Transport {
 
 ## 1. Objects: identity, address, slot
 
-An object is anything with its own replicas: a file, a directory, an entity (a standalone tag
-such as a project or a person), a chunk of a huge file, or a chunk of an index. Each object has
-three kinds of number, and mixing them up is the bug this whole document is about:
+An object is anything with its own replicas: a file, a directory, an entity (such as a project
+or a person), a chunk of a huge file, or a chunk of an index. Each object has three kinds of
+number, and mixing them up is the bug this whole document is about:
 
 - **`ObjectId`** is *which* object it is. It is given once and never changes, also not when the
-  object moves. Tags, relationships, permissions and the placer refer to objects by it.
+  object migrates. Tags, relationships, permissions and the placer refer to objects by it.
 - **`GlobalInode`** is *where* the object is now: the nodes holding its replicas, plus its
-  `ObjectId`. This is what nodes send each other. It goes stale when the object moves or is
+  `ObjectId`. This is what nodes send each other. It goes stale when the object migrates or is
   repaired, and a stale one is redirected (INO-02).
 - **`LocalInode`** is where one node keeps the object's header: a slot of the inode table on its
   disk. It means nothing on any other node.
@@ -134,7 +134,7 @@ data class ReplicaSet(val nodes: List<NodeId>) : ClusterWide {
 }
 
 /**
- * Where an object is now. Two GlobalInodes of the same object differ after a move, so do not use
+ * Where an object is now. Two GlobalInodes of the same object differ after a migration, so do not use
  * them as map keys or to tell whether two references mean the same object: use [id].
  */
 data class GlobalInode(val holders: ReplicaSet, val id: ObjectId) : ClusterWide {
@@ -185,10 +185,10 @@ An example of one file's life:
 |---|---|---|---|
 | node 7 creates a file with replicas on nodes 1, 3, 4 | `7#12` | `1.3.4:7#12` | node 1: slot 40; node 3: slot 5; node 4: slot 91 |
 | node 4 dies; repair copies the file to node 6 | `7#12` | `1.3.6:7#12` | node 6: slot 17; slot 91 on node 4 is free when it returns |
-| the placer moves the replica from node 1 to node 2 | `7#12` | `2.3.6:7#12` | node 2: slot 8; node 1 remembers `7#12 → 2.3.6:7#12` |
+| the placer migrates the replica from node 1 to node 2 | `7#12` | `2.3.6:7#12` | node 2: slot 8; node 1 remembers `7#12 → 2.3.6:7#12` |
 
 Every tag, relationship and permission that refers to the file holds `7#12` all along. None of
-them is rewritten by the repair or the move.
+them is rewritten by the repair or the migration.
 
 ## 2. Cluster and nodes
 
@@ -624,10 +624,10 @@ value class ConfigVersion(val value: Long) : Comparable<ConfigVersion>, ClusterW
 ## What this changes against the consultations
 
 - **The inode suffix becomes a permanent `ObjectId`.** In the consultations, the suffix was
-  unique only within its set of nodes and changed with a move, and tags held local IDs that had
-  to be translated on every move. Here the suffix is unique in the whole cluster and never
-  changes, so tags, relationships and permissions hold it directly. A move rewrites nothing
-  outside the moved object (INO-06 has nothing left to translate), and provenance gets a
+  unique only within its set of nodes and changed with a migration, and tags held local IDs that had
+  to be translated on every migration. Here the suffix is unique in the whole cluster and never
+  changes, so tags, relationships and permissions hold it directly. A migration rewrites nothing
+  outside the migrated object (INO-06 has nothing left to translate), and provenance gets a
   permanent identifier (INO-09). `LocalInode` stays only as the slot on the disk.
 - **Names live on hierarchy edges.** The last consultation stored the last component of the name
   on the object. On the edge, rename still changes one record, and a file can have a different
@@ -638,7 +638,7 @@ value class ConfigVersion(val value: Long) : Comparable<ConfigVersion>, ClusterW
 - **Objects link only through relationships.** Tag values hold data, never `ObjectId`s, so there
   is no second, one-way kind of link to keep consistent.
 - **Proposals for two open decisions** in [tests.md](tests.md):
-  - **D1:** an inode whose remap entry is gone is looked up by its `ObjectId` in an object
-    location index. That is a hash index on the ring, updated on moves. Eventual consistency is
+  - **D1:** an inode whose remap entry is gone is looked up by its `ObjectId` in a replica-set
+    index. That is a hash index on the ring, updated on migrations. Eventual consistency is
     enough, because a stale entry leads to a redirect.
   - **D4:** tag keys with spaces around them are rejected (`TagKey`).

@@ -24,7 +24,7 @@ group "9 Objects" {
         }
     }
 
-    locator = component "Locator" "Finds where an object is now: the last known GlobalInode, redirects from the nodes it left (shortening chains and detecting cycles), and the object location index when the trail is lost." "Kotlin" "Objects,Service" {
+    locator = component "Locator" "Finds where an object is now: the last known GlobalInode, redirects from the nodes it left (shortening chains and detecting cycles), and the replica-set index when the trail is lost." "Kotlin" "Objects,Service" {
         properties {
             kind "service"
             tests "INO-01 INO-02 INO-03 INO-04 INO-05 INO-08 CON-02"

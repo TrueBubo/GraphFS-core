@@ -10,11 +10,11 @@ group "11 Namespace" {
         }
     }
 
-    namespaceOps = component "Namespace operations" "Link, unlink, rename, move and copy as changes of hierarchy edges, made atomic across objects by two-phase commit. Refuses cycles and moves between components marked never to be joined." "Kotlin" "Namespace,Service" {
+    namespaceOps = component "Namespace operations" "Link, unlink, rename (a new name, a new parent directory, or both) and copy as changes of hierarchy edges, made atomic across objects by two-phase commit. Refuses cycles." "Kotlin" "Namespace,Service" {
         properties {
             kind "service"
-            tests "NSP-02 NSP-05 NSP-06 NSP-08 NSP-09 NSP-10 NSP-11 NSP-12 NSP-16 NSP-17"
-            open "D5 D6 D7"
+            tests "NSP-02 NSP-05 NSP-06 NSP-08 NSP-12 NSP-16 NSP-17"
+            open "D5 D6"
         }
     }
 

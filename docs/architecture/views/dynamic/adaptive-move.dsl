@@ -1,4 +1,4 @@
-dynamic node "D6-AdaptiveMove" "Two files on different nodes keep being traversed together, so one replica moves next to the other once the remote cost has paid for the copy (PLC-10, rent-or-buy)." {
+dynamic node "D6-AdaptiveMove" "Two files on different nodes keep being traversed together, so one replica migrates next to the other once the remote cost has paid for the copy (PLC-10, rent-or-buy)." {
     queryCoordinator -> accessStats "Traversal 7#12 to 9#3 was remote"
     adaptivePlacer -> accessStats "Decayed weight of the pair"
     adaptivePlacer -> sketches "Count-min estimate of the pair"

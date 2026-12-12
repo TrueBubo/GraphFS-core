@@ -1,9 +1,9 @@
-// Group 8, Index upkeep: what keeps the indexes healthy in the background: splitting and moving
+// Group 8, Index upkeep: what keeps the indexes healthy in the background: splitting and migrating
 // chunks, converging their replicas, filling new indexes, and choosing which indexes to have.
 
 group "8 Index upkeep" {
 
-    chunkSplitMove = component "Chunk split and move" "Splits a hot chunk (a new node joins as a learner, catches up and takes half of the range), and moves a chunk while new writes wait in its parent's buffer." "Kotlin" "Index upkeep,State machine" {
+    chunkSplitMove = component "Chunk split and move" "Splits a hot chunk (a new node joins as a learner, catches up and takes half of the range), and migrates a chunk while new writes wait in its parent's buffer." "Kotlin" "Index upkeep,State machine" {
         properties {
             kind "state-machine"
             tests "IDX-05 IDX-06 IDX-17"

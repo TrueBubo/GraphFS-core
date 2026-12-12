@@ -2,7 +2,7 @@
 
 dataUser = person "Data user" "A researcher or analyst who stores data, describes it with tags and relationships, and queries it."
 operator = person "Cluster operator" "Runs the nodes and the cluster. Trusted: GraphFS does not defend against its operators."
-pluginAuthor = person "Plugin author" "Writes parsers, change handlers, value types and query functions."
+pluginAuthor = person "Plugin author" "Writes handlers with their triggers, value types, index kinds and query functions."
 
 sparqlLayer = softwareSystem "SPARQL layer" "A separate project: plans SPARQL queries and runs them as GraphFS query pipelines." "External"
 clientApps = softwareSystem "Client applications" "The data catalogue, MCP tools for agents, natural language to SPARQL, and later S3 and HDFS gateways." "External"

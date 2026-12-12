@@ -33,7 +33,7 @@ group "10 Content and metadata" {
         }
     }
 
-    relationshipService = component "Relationship service" "Creates and removes typed relationships, with tags of their own, on both ends in one atomic step; and standalone entities (a project, a person) stored like files." "Kotlin" "Content,Service" {
+    relationshipService = component "Relationship service" "Creates and removes typed relationships, with tags of their own, on both ends in one atomic step; and entities (a project, a person), objects of their own that relationships point to." "Kotlin" "Content,Service" {
         properties {
             kind "service"
             tests "TAG-02 TAG-03 TAG-14 INO-06 INO-09"

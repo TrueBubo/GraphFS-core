@@ -4,7 +4,7 @@
 
 group "7 Indexes" {
 
-    indexCatalog = component "Index catalog" "Which global indexes exist, one per tag key and value type, with their kind (B-tree, vector, R-tree), partitioning and level; kept as replicated cluster state." "Kotlin" "Indexes,Service" {
+    indexCatalog = component "Index catalog" "Which global indexes exist, one per tag key and value type, with their kind (B-tree, or an index kind behind the index SPI: vector, R-tree, or one a plugin adds), partitioning and level; kept as replicated cluster state." "Kotlin" "Indexes,Service" {
         properties {
             kind "service"
             tests "IDX-11 IDX-12 TAG-07 SEC-07"
@@ -42,6 +42,14 @@ group "7 Indexes" {
         }
     }
 
+    indexSpi = component "Index SPI" "The contract of an index kind: insert, delete and look up the entries of one chunk, plus the queries of that kind (nearest neighbours, rectangles, ...). Built-in kinds: vector and geo. Plugins add more through the plugin SPI." "Kotlin" "Indexes,Port,Variation point" {
+        properties {
+            kind "port"
+            variants "vector, geo, plugin"
+            tests "IDX-14 IDX-15"
+        }
+    }
+
     vectorIndex = component "Vector index" "Approximate nearest neighbours over vector tags, with a lighter, lower-recall index on nodes with little memory." "Kotlin" "Indexes,Adapter" {
         properties {
             kind "adapter"
@@ -68,6 +76,7 @@ group "7 Indexes" {
     indexRouter -> partitioning "Maps keys to partitions with"
     indexRouter -> indexChunk "Sends lookups and changes to"
     indexChunk -> btreeStore "Keeps B-tree entries in"
-    indexChunk -> vectorIndex "Keeps vector entries in"
-    indexChunk -> geoIndex "Keeps geographic entries in"
+    indexChunk -> indexSpi "Keeps the entries of other index kinds through"
+    vectorIndex -> indexSpi "Implements"
+    geoIndex -> indexSpi "Implements"
 }

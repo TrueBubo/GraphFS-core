@@ -35,7 +35,7 @@ group "5 Replication" {
         }
     }
 
-    twoPhaseCommit = component "Two-phase commit" "Makes one operation on several objects atomic (moving a subtree, linking two files): the participants' prepare records and the coordinator's decision are committed in their groups, so the next leader finishes the work of a crashed coordinator." "Kotlin" "Replication,State machine" {
+    twoPhaseCommit = component "Two-phase commit" "Makes one operation on several objects atomic (renaming a subtree into another directory, linking two files): the participants' prepare records and the coordinator's decision are committed in their groups, so the next leader finishes the work of a crashed coordinator." "Kotlin" "Replication,State machine" {
         properties {
             kind "state-machine"
             tests "RFT-08 NSP-07 NSP-16"
@@ -56,10 +56,10 @@ group "5 Replication" {
         }
     }
 
-    jobRunner = component "Job runner" "Runs a job on the leader of the group of the object it works on, commits its checkpoints in that group, and resumes it on the next leader. Never retries a job that is not marked idempotent." "Kotlin" "Replication,Service" {
+    jobRunner = component "Job runner" "Runs a job on the leader of the group of the object it works on, commits its checkpoints in that group, and resumes it on the next leader. A job runs at least once; making it idempotent is its author's job (LIM-07)." "Kotlin" "Replication,Service" {
         properties {
             kind "service"
-            tests "PLG-04 PLG-05 NSP-15"
+            tests "PLG-04 NSP-15"
         }
     }
 

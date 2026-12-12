@@ -140,7 +140,7 @@ group up.
 | 6 Placement | `adaptivePlacer` | Kotlin | It is `FileBalancing`: already Kotlin, tested and measured on three datasets. A port would first have to reproduce those results. |
 | 6 Placement | `placementPolicy`, `simplePlacer`, `accessStats`, `repair`, `mover` | Kotlin | The port and the state machines around the placer, run at level S. |
 | 6 Placement | `bulkTransfer` | Kotlin | A state machine (resuming, checksums) tested at level S. The bytes it moves stay in native buffers between the engine and Netty, so Rust would add nothing to the data path. |
-| 7 Indexes | `indexCatalog`, `partitioning`, `indexRouter`, `indexChunk`, `geoIndex`, `localTagIndex` | Kotlin | Read by the Kotlin query code on every request; a call into Rust per lookup would cost more than it saves. `geoIndex` and `localTagIndex` keep their tables in `kvStore` across the boundary, in batched calls. |
+| 7 Indexes | `indexCatalog`, `partitioning`, `indexRouter`, `indexChunk`, `indexSpi`, `geoIndex`, `localTagIndex` | Kotlin | Read by the Kotlin query code on every request; a call into Rust per lookup would cost more than it saves. `geoIndex` and `localTagIndex` keep their tables in `kvStore` across the boundary, in batched calls. |
 | 7 Indexes | `btreeStore` | Kotlin | LMDB is C either way, and lmdbjava reads its memory-mapped pages without copying. |
 | 7 Indexes | `vectorIndex` | Kotlin | JVector, the planned vector index, is Java only. |
 | 8 Index upkeep | `chunkSplitMove`, `indexReplication`, `indexBuilder`, `indexAdvisor` | Kotlin | Splits through Raft learners and CRDT merges are distributed protocols, tested at level S. |
@@ -149,7 +149,7 @@ group up.
 | 11 Namespace | `pathResolver`, `namespaceOps`, `deleteJob` | Kotlin | Domain logic with no byte-level work, shaped by open decisions (D5 to D8). |
 | 12 Security | `authn`, `authz`, `grantStore`, `secrets` | Kotlin | No performance pressure; grants are replicated state, tested at level S. |
 | 13 Query | `queryEndpoints`, `queryCoordinator`, `stageRunner`, `mergeSpill`, `queryGuard`, `functionRegistry` | Kotlin | Serves the SPARQL layer, which is built on the JVM (Apache Jena). Stages stream results as plain sequential code on virtual threads, and functions come from plugins. `mergeSpill` spills through `objectStore` in large runs. |
-| 14 Plugins | `pluginSpi`, `pluginHost`, `builtinParsers`, `jsonLdParser` | Kotlin | A plugin is a jar that uses the core's own types. Rust has no stable ABI, so plugins would need a C ABI, where the types are lost, or WASM. Jackson and Titanium are Java libraries. |
+| 14 Plugins | `pluginSpi`, `pluginHost` | Kotlin | A plugin is a jar that uses the core's own types. Rust has no stable ABI, so plugins would need a C ABI, where the types are lost, or WASM. |
 | 15 Operations | `nodeConfig`, `health`, `adminOps` | Kotlin | Configuration and administration, with no performance pressure. |
 | 16 API | `apiServer`, `nodeAssembly` | Kotlin | The HTTP edge (Ktor) and the wiring: `nodeAssembly` binds every port to its production or simulated implementation, and loads the engine library. |
 | client library | `clientApi`, `clientSession` | Kotlin | Runs inside JVM applications such as the SPARQL layer; other languages use the node's endpoints. |

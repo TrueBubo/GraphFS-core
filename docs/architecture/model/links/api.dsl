@@ -4,7 +4,7 @@
 apiServer -> clientApi "Implements the client API of"
 apiServer -> authn "Authenticates callers with"
 apiServer -> authz "Checks rights with"
-apiServer -> namespaceOps "Creates, links, renames, moves and copies through"
+apiServer -> namespaceOps "Creates, links, renames and copies through"
 apiServer -> deleteJob "Deletes through"
 apiServer -> pathResolver "Resolves paths and lists directories with"
 apiServer -> contentService "Reads and writes content through"

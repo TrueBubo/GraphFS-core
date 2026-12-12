@@ -5,6 +5,10 @@ This directory holds the architecture of GraphFS as a [C4](https://c4model.com) 
 ([`tests.md`](../tests.md)) and the data model ([`data-model.md`](../data-model.md)). The code
 level (C4 level 4) is left out: each component is a future module, and its contract is in words.
 
+"Component" here is the C4 level. Everywhere else (issues, `AGENTS.md`, the roadmap) a component
+is called a **module**, so that the word does not clash with the domain language in
+[`GLOSSARY.md`](../../GLOSSARY.md).
+
 The components are small on purpose. A component is described in at most a few sentences and
 uses at most five others, so that one person or one agent can build it from a one-page brief
 without reading the rest of the model.
@@ -62,10 +66,10 @@ every line that mentions a component.
 | L1 context | `Context` | GraphFS, the data user, the operator, the plugin author, the SPARQL layer and the other systems around it |
 | L2 containers | `Containers`, `TestBench` | the node process, its data disk and metadata store, the client library, the admin CLI; the test bench |
 | L3 components | `C3-01` to `C3-16`, `C3-Client`, `C3-Simulator` | one view per group of the node: the group and everything it uses |
-| dynamic | `D1` to `D7` | creating a file, two concurrent writes, a stale address, a node failure, a query pipeline, an adaptive move, a tag change reaching a plugin |
+| dynamic | `D1` to `D7` | creating a file, two concurrent writes, a stale address, a node failure, a query pipeline, an adaptive migration, a tag change reaching a plugin |
 | deployment | `Deploy-Production`, `Deploy-Simulation`, `Deploy-TestCluster` | racks and sites; many nodes in one JVM (levels S and T); real processes on small disks (level M) |
 
-The node has 80 components in 16 groups. The client library has 2, the admin CLI 1 and the
+The node has 79 components in 16 groups. The client library has 2, the admin CLI 1 and the
 simulator 5. The node is Kotlin on the JVM, except the nine components of the storage engine
 below `objectStore`, which are a Rust library in the same process (D16, rule 8). Rust components
 have a dashed border in the views and on the map.
@@ -127,15 +131,15 @@ From the bottom layer up:
 | 3 | Algorithms | hash ring, CRDTs, sketches (Bloom, IBLT, count-min) |
 | 4 | Cluster | membership by gossip, topology, ring ownership, cluster config |
 | 5 | Replication | one Raft group per object, consistency levels, two-phase commit, anti-entropy, change feed, jobs |
-| 6 | Placement | placement policy (simple and the adaptive placer of `FileBalancing`), access statistics, repair, moves |
-| 7 | Indexes | global indexes over tag values: catalog, router, partitioning, leaf chunks, B-tree, vector and geo indexes, local tag index |
+| 6 | Placement | placement policy (simple and the adaptive placer of `FileBalancing`), access statistics, repair, migrations |
+| 7 | Indexes | global indexes over tag values: catalog, router, partitioning, leaf chunks, B-tree, the index SPI with vector and geo indexes, local tag index |
 | 8 | Index upkeep | chunk split and move, index replication, index builder, index advisor |
 | 9 | Objects | IDs, the replicated state of one object, the object service, the locator |
 | 10 | Content and metadata | content, chunking of huge files, tags, schema, relationships |
-| 11 | Namespace | paths, link, rename, move, delete |
+| 11 | Namespace | paths, link, rename, copy, delete |
 | 12 | Security | authentication, authorization, grants, secrets |
 | 13 | Query | the pipeline contract for the SPARQL layer, its coordinator and stages, merge and spill, limits, functions |
-| 14 | Plugins | the plugin SPI, the plugin host, built-in parsers |
+| 14 | Plugins | the plugin SPI and the plugin host; no built-in handlers |
 | 15 | Operations | node config, health, admin operations |
 | 16 | API | the API server and the node's assembly |
 
@@ -161,8 +165,9 @@ transcripts of the consultations.
   (3825–3849, 4815–4840, 5012–5027).
 - **Adaptive, distributed placement** with rent-or-buy, as simulated in `FileBalancing`
   (1310–1401, 1644–1646, 2252–2276).
-- **Plugins** for parsers, handlers, types and functions; jobs are idempotent (2882–3043,
-  5043–5053).
+- **Plugins** for handlers, types, index kinds and functions, submitted by users; jobs run at
+  least once (2882–3043, 5043–5053). Since then: no built-in handlers, each handler is registered
+  with a trigger, and idempotency is the plugin author's job (LIM-07).
 - **Separate clusters instead of namespaces**, with lazy allocation up to a cap and optional
   preallocation (5209–5272).
 - **The SPARQL layer is a separate project**; GraphFS offers pipeline endpoints (3028–3042,
@@ -196,7 +201,7 @@ of the components it affects.
 
 | # | question | components | transcript |
 |---|---|---|---|
-| D11 | One Raft group per object, or one per set of replica nodes (fewer groups, but a move then changes groups)? | `raftHost` | 925–933, 2087–2089 |
+| D11 | One Raft group per object, or one per set of replica nodes (fewer groups, but a migration then changes groups)? | `raftHost` | 925–933, 2087–2089 |
 | D12 | Our own sans-I/O Raft (deterministic in the simulator, sleeping groups, shared heartbeats), or a library such as MicroRaft behind a port? | `raftCore` | 3924–3930 |
 | D13 | Metadata on the same nodes as the content, or on other nodes? | `placementPolicy`, `chunking` | 1116–1137, 4397–4415 |
 | D14 | A layer of virtual nodes between the placer and the physical nodes? | `topology`, `placementPolicy` | 1986–2039 |

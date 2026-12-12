@@ -5,9 +5,10 @@
 
 group "2 Storage" {
 
-    blockDevice = component "Block device" "Reads, writes and flushes bytes at disk addresses of one raw device or file, with direct I/O and io_uring where the platform has them. The engine's tests implement the same port with a disk that crashes, tears writes and fills up." "Rust" "Storage,Port,Rust" {
+    blockDevice = component "Block device" "Reads, writes and flushes bytes at disk addresses, with direct I/O and io_uring where the platform has them. Variants: a preallocated file opened with O_DIRECT, for local and agent runs; and a raw block device, for production and CI (a loop device). The engine's tests implement the same port with a disk that crashes, tears writes and fills up." "Rust" "Storage,Port,Rust,Variation point" {
         properties {
             kind "port"
+            variants "file, raw"
             tests "STO-11 STO-17"
             open "D16"
         }

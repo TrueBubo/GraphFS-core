@@ -124,35 +124,34 @@ underneath.
 | PLC-07 | A whole rack fails. | Every file still has a live replica in another rack. | S, M |
 | PLC-08 | A whole site fails, with off-site replication configured. | Every file still has a live replica at another site. | S |
 | PLC-09 | All nodes are in one rack. | The cluster works, and its health shows a warning that I3 cannot hold. | S |
-| PLC-10 | Two files on different nodes are traversed together many times; another pair only once. | The first pair ends up sharing a node once the remote cost passes the copy cost (rent-or-buy); the one-off traversal moves nothing. | S |
-| PLC-11 | A hot pair includes a file of several GB. | It moves only when the remote cost exceeds the cost of copying its size. | S |
+| PLC-10 | Two files on different nodes are traversed together many times; another pair only once. | The first pair ends up sharing a node once the remote cost passes the copy cost (rent-or-buy); the one-off traversal migrates nothing. | S |
+| PLC-11 | A hot pair includes a file of several GB. | It migrates only when the remote cost exceeds the cost of copying its size. | S |
 | PLC-12 | A workload whose cheapest placement puts every file on one node. | No node exceeds `(1 + slack)` times its share. | S |
 | PLC-13 | Nodes of 500 GB and of 10 TB. | Shares are proportional to capacity, and the small nodes never go over capacity. | S |
-| PLC-14 | A node is full, and a hot file should move there. | The move is skipped or a colder replica makes room; any overflow is counted. | S |
+| PLC-14 | A node is full, and a hot file should migrate there. | The migration is skipped or a colder replica makes room; any overflow is counted. | S |
 | PLC-15 | A node returns after its files were repaired elsewhere. | The surplus replicas are trimmed (lazily, on next traversal) and the caps hold again. | S |
-| PLC-16 | A visiting user runs the same query a million times in one week, then leaves. | Placement adapts and then decays back; no lasting stream of moves after the user leaves. | S |
-| PLC-17 | A user runs queries on purpose to pull a dataset onto their nodes. | Moves caused by one user are rate-limited; other users' latency stays within a stated bound. | S |
+| PLC-16 | A visiting user runs the same query a million times in one week, then leaves. | Placement adapts and then decays back; no lasting stream of migrations after the user leaves. | S |
+| PLC-17 | A user runs queries on purpose to pull a dataset onto their nodes. | Migrations caused by one user are rate-limited; other users' latency stays within a stated bound. | S |
 | PLC-18 | Pair counts kept in a count-min sketch instead of exactly. | Saved cost within a stated margin of the exact version, at bounded memory. | C |
-| PLC-19 | Demand placement: requests carry the requester's distance row. | A replica moves to the node best for all its requesters, not to the latest requester. | S |
+| PLC-19 | Demand placement: requests carry the requester's distance row. | A replica migrates to the node best for all its requesters, not to the latest requester. | S |
 | PLC-20 | A node restarts and rebuilds its placer state. | It never puts two replicas of one file on one node, and never forgets a replica it holds. | C, S |
 
 ## 3. Inodes and remapping (INO)
 
-An inode number is the list of nodes holding the file's replicas plus a suffix that makes it
-unique. A move changes the inode; the old node keeps a remap entry and redirects whoever still
-asks it.
+A global inode is the replica set of a file plus a suffix that makes it unique. A migration
+changes the global inode; the old node keeps a remap entry and redirects whoever still asks it.
 
 | ID | Scenario | Expected | Level |
 |---|---|---|---|
 | INO-01 | Look up a file by inode. | Only the nodes named in the inode are contacted. | U, S |
-| INO-02 | A file moved; a client asks the old node. | The old node redirects; the client updates its table and goes straight to the new nodes next time. | S |
-| INO-03 | A file moved three times; a client still has the first inode. | The lookup follows the chain once, and the nodes on the way remember the last location, so the next lookup takes one hop. | S |
-| INO-04 | A node in the middle of a remap chain is dead. | The lookup still finds the file, through the other holders of that inode or through the location index; never "not found" for an existing file. | S |
+| INO-02 | A file migrated; a client asks the old node. | The old node redirects; the client updates its table and goes straight to the new nodes next time. | S |
+| INO-03 | A file migrated three times; a client still has the first inode. | The lookup follows the chain once, and the nodes on the way remember the newest replica set, so the next lookup takes one hop. | S |
+| INO-04 | A node in the middle of a remap chain is dead. | The lookup still finds the file, through the other holders of that inode or through the replica-set index; never "not found" for an existing file. | S |
 | INO-05 | A remap entry unused for longer than the retention time (a month). | It is removed; a lookup with that inode afterwards gets (D1). | C |
-| INO-06 | A moved file's tags hold local IDs of related files. | The IDs are translated to the new inodes during the move or lazily on first use; no relationship ever points to a different file. | S |
+| INO-06 | A migrated file's tags hold local IDs of related files. | The IDs are translated to the new inodes during the migration or lazily on first use; no relationship ever points to a different file. | S |
 | INO-07 | Two files created at the same moment on the same set of nodes. | They get different inodes. | U |
-| INO-08 | Concurrent moves create a remap cycle (A → B, B → A). | Lookups detect the cycle and terminate; the cycle is repaired. | S |
-| INO-09 | A file is moved, renamed and moved again. | Provenance and relationships that refer to it by its stable ID still find it. | S |
+| INO-08 | Concurrent migrations create a remap cycle (A → B, B → A). | Lookups detect the cycle and terminate; the cycle is repaired. | S |
+| INO-09 | A file is migrated, renamed and migrated again. | Provenance and relationships that refer to it by its stable ID still find it. | S |
 
 ## 4. Write path: Raft group per file (RFT)
 
@@ -169,7 +168,7 @@ written copy-on-write and published by switching the version.
 | RFT-05 | Metadata is updated while a large content upload is in progress. | The metadata commit does not wait for the upload; readers see old content with new metadata, each at a valid version. | S |
 | RFT-06 | A content upload of several GB stops halfway (client or node crash). | The old content stays complete and readable; the partial blocks are reclaimed. | C, M |
 | RFT-07 | A client reads while new content is being uploaded. | It gets the previous complete version, or waits if it asked for the newest; the metadata says that a newer version is on its way. | S |
-| RFT-08 | One operation touches several files (moving a subtree, linking two files). | Two-phase commit across their groups: all or nothing, also when the coordinator crashes in between. | S |
+| RFT-08 | One operation touches several files (renaming a subtree into another directory, linking two files). | Two-phase commit across their groups: all or nothing, also when the coordinator crashes in between. | S |
 | RFT-09 | A dead member of a group is replaced. | The membership change goes through Raft, with no moment when two majorities exist. | S |
 | RFT-10 | A lease holder's clock runs fast or slow, within the allowed drift factor. | There are never two holders of one lease. | S |
 | RFT-11 | A node's clock drifts beyond the allowed factor. | The node notices (NTP check) and stops taking leases. | S |
@@ -190,8 +189,8 @@ Each file and tag has a level: `all` (every replica acknowledges), `quorum` (a m
 | CON-04 | A write at level `quorum` with one of three replicas down. | It succeeds; the missing replica catches up later. | S |
 | CON-05 | An `eventual` tag updated on two replicas at once. | All replicas converge to the same value by a deterministic merge. | S |
 | CON-06 | A traversal goes from a strong file to an eventual file. | It may see an older version of the eventual file, and the response says which level each part was read at. | S |
-| CON-07 | System tags (`location`, `created-at`) of an eventual file. | They keep their own, stronger level. | S |
-| CON-08 | A client locks only the `location` tag of a file. | Others can change other tags of the file meanwhile; nobody else can change `location`. | S |
+| CON-07 | System metadata (hierarchy edges, `created-at`) of an eventual file. | They keep their own, stronger level. | S |
+| CON-08 | A client locks only the `status` tag of a file. | Others can change other tags of the file meanwhile; nobody else can change `status`. | S |
 | CON-09 | Compare-and-swap on a version under heavy contention. | Succeeds only if the version matches, and the retry loop ends. | U, S |
 | CON-10 | The level of a file is changed while writes go on. | New writes use the new level; no write is acknowledged at a weaker level than it asked for. | S |
 
@@ -225,35 +224,37 @@ copy-on-write with an atomic pointer switch.
 
 ## 7. Data model: tags and relationships (TAG)
 
-All metadata are tags: name, type, size, location, provenance and anything a user adds. A tag's
-value is a scalar, a document, a URI, or a link to another tag or file. Standalone tags exist
-without any file (an entity such as a project or a person) and are stored like files; dependent
-tags belong to one file and are keyed by their own UUID.
+All metadata except names are tags: type, size, provenance and anything a user adds. Names live
+on hierarchy edges. A tag's value is a scalar, a document, or an IRI, and never points to another
+object: links between objects are relationships. An entity (such as a project or a person) is an
+object of its own, so relationships can point to it. Every tag belongs to one object and is keyed
+by its own UUID.
 
 | ID | Scenario | Expected | Level |
 |---|---|---|---|
 | TAG-01 | Add a tag to a file and read it back. | The same value with the same type. | U |
-| TAG-02 | A standalone tag (a project) referred to by many files. | Navigable both ways: from a file to the project, and from the project to all its files. | S |
+| TAG-02 | An entity (a project) related to many files. | Navigable both ways: from a file to the project, and from the project to all its files. | S |
 | TAG-03 | Delete a standalone tag that files still refer to. | (D3); a reference never ends up pointing to a different tag. | S |
 | TAG-04 | Two shops in one shopping centre have the same `location` value; one is removed. | They are two tags with different UUIDs, and the other stays in the index. | S |
-| TAG-05 | A unique tag (such as `location`) is set to a value already in use. | Rejected, after checking with the replicas of that index. | S |
+| TAG-05 | A unique tag (such as `doi`) is set to a value already in use. | Rejected, after checking with the replicas of that index. | S |
 | TAG-06 | Two clients set the same unique value at the same time. | Exactly one succeeds. | S |
-| TAG-07 | `location` is a path on one file and coordinates on another. | They are kept in separate indexes by type; a query without a type returns both, a typed query only one kind. | S |
+| TAG-07 | A user tag `location` is text on one file and coordinates on another. | They are kept in separate indexes by type; a query without a type returns both, a typed query only one kind. | S |
 | TAG-08 | A tag with numeric values gets a string value. | Values are ordered by type first, then by value (like MongoDB's comparison order); `> 5` does not return strings; nothing is reindexed. | C |
 | TAG-09 | A subtree enforces a schema, and a write breaks it. | The write is rejected with an error that names the schema rule. | C |
 | TAG-10 | Two tags named `apple`: one with the URI of the fruit, one with the URI of the company. | They are distinct entities, and semantic search tells them apart. | S |
 | TAG-11 | Two tag names that differ only by a trailing space. | (D4) | U |
-| TAG-12 | A file with no `location` (an object, as in S3). | Allowed; it can be reached by inode and by its other tags. | S |
+| TAG-12 | A file with no path (an object, as in S3). | Allowed; it can be reached by inode and by its tags. | S |
 | TAG-13 | A file is created and changed. | `created-at`, `updated-at` and `created-by` are set by the system, and a writer cannot set them to anything else. | S |
 | TAG-14 | A relationship that has properties of its own. | It is stored with its ends (from and to) and can be read from either end. | S |
 | TAG-15 | 10,000 tags on one file; one tag on 10 million files. | Both work; a tag lookup on a file stays constant time through the file's local index. | C |
 
 ## 8. Namespace and file operations (NSP)
 
-A location is a name with slashes, and each slash gives an implicit edge to the parent. A file
-can be reachable by several paths, and the graph can have several separate components. A file
-stores only the last part of its name and a pointer to its parent, so renaming a directory
-changes one record.
+A path is a sequence of names from the root. A name belongs to the hierarchy edge between a
+directory and its child, not to the child, so a file can be reachable by several paths, with a
+different name in each directory, and renaming a directory changes one record. A rename changes a
+hierarchy edge: a new name, a new parent directory, or both. Data that must never mix lives in
+separate clusters (MCL), not in one graph.
 
 | ID | Scenario | Expected | Level |
 |---|---|---|---|
@@ -265,15 +266,12 @@ changes one record.
 | NSP-06 | Rename a directory with millions of descendants. | One record changes, in constant time, and every descendant resolves under the new name. | S |
 | NSP-07 | A path is resolved while one of its directories is being renamed. | It resolves fully under the old name or fully under the new one, never a mix of both. | S |
 | NSP-08 | Rename to a name that already exists in the directory. | Rejected; nothing is overwritten silently. | S |
-| NSP-09 | Move a file within one component. | Only the edge changes; provenance and other tags stay as they were. | S |
-| NSP-10 | Move a file into another component. | (D7) | S |
-| NSP-11 | Move a file between components marked as never to be joined (separate labs). | Rejected. | S |
 | NSP-12 | Delete a file from one directory while other paths to it exist. | Only that edge is removed, and the file is still reachable by the other paths. | S |
 | NSP-13 | Delete the last path to a file. | (D8) | S |
 | NSP-14 | Delete a directory whose descendants are partly reachable from elsewhere. | Those descendants are kept and the rest are removed; the client is told what was kept. | S |
 | NSP-15 | Delete a large subtree recursively, and crash halfway. | The deletion runs as a job that resumes after the crash and can be repeated safely. | S |
-| NSP-16 | Directory A is moved into B while B is moved into A. | Exactly one succeeds; no cycle appears unless D6 allows cycles. | S |
-| NSP-17 | Copy a file, then move a file. | Copy duplicates the content blocks; move changes only edges. | S |
+| NSP-16 | Directory A is renamed into B while B is renamed into A. | Exactly one succeeds; no cycle appears unless D6 allows cycles. | S |
+| NSP-17 | Copy a file, then rename a file into another directory. | Copy duplicates the content blocks; the rename changes only edges. | S |
 | NSP-18 | A user may create files in a directory but not rename it. | The rename is rejected. | S |
 
 ## 9. Indexes (IDX)
@@ -289,7 +287,7 @@ of an index converge as CRDTs.
 | IDX-03 | A range query on a hash-partitioned index. | Every node is asked, and the merged result is correct. | S |
 | IDX-04 | Timestamps written in increasing order at a high rate. | Writes spread over many nodes (bucket and hash prefix), not all on the last one; a time-range query contacts only the buckets in the range. | S |
 | IDX-05 | A leaf chunk becomes hot. | It splits: a new node joins as a Raft learner, catches up and takes over half of the range; no write is lost during the split. | S |
-| IDX-06 | An index chunk is moved while it is written almost as fast as it can be copied. | The move finishes: new writes go to the parent's buffer while the child is copied read-only. | S |
+| IDX-06 | An index chunk migrates while it is written almost as fast as it can be copied. | The migration finishes: new writes go to the parent's buffer while the child is copied read-only. | S |
 | IDX-07 | An index replica dies before passing on its latest additions. | The other replicas find out what they missed by gossip and timestamps, and nothing is lost. | S |
 | IDX-08 | The same tag is added on one replica and removed on another at the same time. | The replicas converge to the right state; UUIDs keep adds and removes unambiguous. | S |
 | IDX-09 | Two replicas reconcile with an invertible Bloom lookup table. | Exactly the differing entries are found; when the difference is too large, they fall back to a full sync. | U |
@@ -300,7 +298,7 @@ of an index converge as CRDTs.
 | IDX-14 | A vector index (JVector) on a node with little memory. | The node uses the lighter index type instead, and reports the lower recall. | C |
 | IDX-15 | A geospatial query with a rectangle across the antimeridian. | The correct files are returned. | C |
 | IDX-16 | Index statistics: size, distinct values, value ranges. | Within a stated margin of the real numbers, and kept up to date by writes. | C |
-| IDX-17 | The hash ring changes. | Only the pointers on the ring move, not the index chunks. | S |
+| IDX-17 | The hash ring changes. | Only the pointers on the ring change; no index chunk migrates. | S |
 
 ## 10. Query endpoints (QRY)
 
@@ -324,25 +322,26 @@ between nodes.
 
 ## 11. Plugins and jobs (PLG)
 
-Plugins add parsers, types, indexes and on-change handlers. Jobs run on a node that holds a
-replica of the file they work on.
+Users submit plugins: handlers, value types, index kinds and query functions. GraphFS has no
+built-in handlers. A user registers each handler with a trigger: a condition on an object's tags
+(including keys inside document values) and relationships, and a mode (every change, first only,
+periodic). Handlers run as jobs on a node that holds a replica of the object they work on.
 
 | ID | Scenario | Expected | Level |
 |---|---|---|---|
-| PLG-01 | A handler in "every change" mode. | It runs once per committed change, in commit order. | S |
-| PLG-02 | A handler in "first only" mode. | It runs once, when the file first appears. | S |
-| PLG-03 | A handler in "periodic" mode on a file that changes a million times a second. | It runs once per period, not once per change. | S |
+| PLG-01 | A handler whose trigger is in "every change" mode. | It runs once per committed change, in commit order. | S |
+| PLG-02 | A handler whose trigger is in "first only" mode. | It runs once, when the file first appears. | S |
+| PLG-03 | A handler whose trigger is in "periodic" mode, on a file that changes a million times a second. | It runs once per period, not once per change. | S |
 | PLG-04 | The node running a job dies halfway through. | The job resumes from its last checkpoint on another replica, and the result is as if it had run once. | S |
-| PLG-05 | A job that is not idempotent is registered. | It is refused, or marked as not retryable and never retried. | U |
 | PLG-06 | A plugin throws, or hangs. | The file system is unaffected; the job is marked failed after a timeout, and other jobs go on. | C |
 | PLG-07 | A plugin streams events to an outside system. | Every event is delivered at least once, and duplicates can be recognised by event ID. | S |
-| PLG-08 | A parser reads JSON, CSV or JSON-LD files. | The tags it extracts are computed on the node that holds the file, without sending the file over the network. | C |
+| PLG-08 | A user-submitted handler reads JSON, CSV or JSON-LD files and writes tags. | It runs on the node that holds the file, without sending the file over the network. | C |
 | PLG-09 | A scan of dependency files finds a vulnerable library version. | The owners of the affected projects are notified once each. | S |
 
 ## 12. Security and permissions (SEC)
 
 The nodes and their operators are trusted; there are no Byzantine faults. Security is about end
-users. The roles are reader, writer, index creator and script runner (the highest). Rights are
+users. The roles are reader, writer, index creator and plugin submitter (the highest, since plugins run arbitrary code). Rights are
 create, read, update and delete, given separately for directories, files and metadata, and scoped
 to a root directory.
 
@@ -439,6 +438,7 @@ documented way, rather than failing silently.
 | LIM-04 | A majority of a file's replicas is lost for good. | The file is read-only or unavailable until an administrator recreates its group with a provided tool. | S |
 | LIM-05 | The time at which a measurement was taken. | The application's responsibility: GraphFS stores it as a tag and does not synchronise it. | |
 | LIM-06 | The cluster as a whole falls below quorum. | Health shows a degraded state; strong writes are refused; reads are allowed with a warning. | S |
+| LIM-07 | A handler or job that is not idempotent. | The plugin author's responsibility: handlers and jobs run at least once and may be retried on another replica; GraphFS does not check idempotency, and documents this. | |
 
 ## Use cases and the tests that cover them
 
@@ -450,19 +450,18 @@ documented way, rather than failing silently.
 | Huge files, transferred in large chunks | STO-12, STO-13, RFT-06, PLC-11 |
 | Traversal-driven placement (Wikipedia, Linux history, Twitter) | PLC-10 to PLC-19, THR-01 |
 | Vulnerable dependencies in many projects | PLG-08, PLG-09 |
-| Labs whose data must never mix | NSP-11, MCL-02, SEC-02 |
+| Labs whose data must never mix | MCL-02, SEC-02 |
 
 ## Open decisions
 
 | # | question | tests waiting for it |
 |---|---|---|
-| D1 | What does a lookup by an inode whose remap entry was removed return: a lookup through the location index, or a "stale reference" error? | INO-05 |
+| D1 | What does a lookup by an inode whose remap entry was removed return: a lookup through the replica-set index, or a "stale reference" error? | INO-05 |
 | D2 | Does a write at level `all` wait for a missing replica, or fail fast? | CON-03 |
 | D3 | Deleting a standalone tag that is still referenced: refuse, delete and drop the references, or keep it until the last reference goes? | TAG-03 |
 | D4 | Are tag names normalised (trimmed, case), or kept exactly? | TAG-11 |
 | D5 | Creating a file under a missing directory: refuse, or create the directories (`mkdir -p`)? | NSP-02 |
 | D6 | Are cycles in the directory graph allowed? | NSP-05, NSP-16 |
-| D7 | Can a file move between components, and what happens to its provenance and semantic edges? | NSP-10 |
 | D8 | Deleting the last path to a file: delete the file, or keep it reachable through its tags? | NSP-13 |
 | D9 | Are indexes created automatically, or only recommended to the administrator? | IDX-11, IDX-12 |
 | D10 | May the caps of clusters sharing a disk add up to more than the disk? | MCL-04 |
