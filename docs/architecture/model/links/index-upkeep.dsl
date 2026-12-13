@@ -1,0 +1,15 @@
+// From group 8, Index upkeep.
+
+chunkSplitMove -> indexChunk "Splits and hands over"
+chunkSplitMove -> indexRouter "Updates chunk pointers on the ring through"
+indexReplication -> indexChunk "Applies merged operations to"
+indexBuilder -> indexRouter "Inserts the entries it finds through"
+indexAdvisor -> indexCatalog "Creates and drops indexes in"
+chunkSplitMove -> mover "Moves chunks with"
+chunkSplitMove -> accessStats "Finds hot chunks in"
+indexReplication -> crdt "Merges operations with"
+indexReplication -> antiEntropy "Finds missed operations with"
+indexBuilder -> jobRunner "Runs as a job on"
+indexBuilder -> objectStore "Scans the tags of held objects in"
+indexAdvisor -> accessStats "Reads scans and queries per tag key from"
+indexAdvisor -> topology "Checks free space in"
