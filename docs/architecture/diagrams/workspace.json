@@ -15,7 +15,7 @@
               "id" : "376",
               "instanceId" : 1,
               "properties" : {
-                "structurizr.dsl.identifier" : "d4cc3bae-3552-49cc-9cac-04e30aa30e9c"
+                "structurizr.dsl.identifier" : "5d7c9c66-d247-4707-a767-05263e19b4ce"
               },
               "tags" : "Container Instance"
             } ],
@@ -24,7 +24,7 @@
             "instances" : "1",
             "name" : "SSD",
             "properties" : {
-              "structurizr.dsl.identifier" : "9feedf44-8616-4987-9534-2606507de8d4"
+              "structurizr.dsl.identifier" : "75c9a547-013b-4866-b321-db7032b2a187"
             },
             "tags" : "Element,Deployment Node",
             "technology" : "NVMe"
@@ -36,7 +36,7 @@
               "id" : "379",
               "instanceId" : 1,
               "properties" : {
-                "structurizr.dsl.identifier" : "c499b874-b08d-4467-a31b-a859f13b7a05"
+                "structurizr.dsl.identifier" : "73f0df69-eb69-4123-be54-304d5b405c65"
               },
               "tags" : "Container Instance"
             } ],
@@ -45,7 +45,7 @@
             "instances" : "4",
             "name" : "Data disk",
             "properties" : {
-              "structurizr.dsl.identifier" : "9d721c6d-d5a7-4999-bd57-47e1e6456c16"
+              "structurizr.dsl.identifier" : "41df3444-81ac-46a9-b61e-f18057dad89d"
             },
             "tags" : "Element,Deployment Node,",
             "technology" : "HDD or NVMe"
@@ -57,7 +57,7 @@
             "id" : "374",
             "instanceId" : 1,
             "properties" : {
-              "structurizr.dsl.identifier" : "84796cbc-341b-4e4f-9513-0a2a6d08d189"
+              "structurizr.dsl.identifier" : "a4bf17f8-16fa-4cc6-b2b4-5d7287fcbc0f"
             },
             "relationships" : [ {
               "description" : "Keeps its files in",
@@ -86,7 +86,7 @@
           "instances" : "3",
           "name" : "Server",
           "properties" : {
-            "structurizr.dsl.identifier" : "bdad4f97-9e25-4209-b952-c95745a84b6c"
+            "structurizr.dsl.identifier" : "632e8df7-34c7-41e4-a24f-eb7d813c41cb"
           },
           "tags" : "Element,Deployment Node,",
           "technology" : "Linux, JDK 26"
@@ -96,7 +96,7 @@
         "instances" : "1",
         "name" : "Rack A1",
         "properties" : {
-          "structurizr.dsl.identifier" : "9b54c6a6-f2eb-47b3-8960-8d157359c802"
+          "structurizr.dsl.identifier" : "a523401f-6019-4455-b4a6-5e9c92c2864b"
         },
         "tags" : "Element,Deployment Node"
       }, {
@@ -109,7 +109,7 @@
               "id" : "385",
               "instanceId" : 1,
               "properties" : {
-                "structurizr.dsl.identifier" : "3fae3a58-acb4-42b8-ac28-f5943f015907"
+                "structurizr.dsl.identifier" : "3b2a348b-e6c2-4a3e-a2ae-59bca7a28bf4"
               },
               "tags" : "Container Instance"
             } ],
@@ -118,7 +118,7 @@
             "instances" : "1",
             "name" : "SSD",
             "properties" : {
-              "structurizr.dsl.identifier" : "86f7a5f2-4f4a-4ccc-8e40-899792433752"
+              "structurizr.dsl.identifier" : "cf51d70b-3a0f-482c-99a9-dc421d8e048d"
             },
             "tags" : "Element,Deployment Node",
             "technology" : "NVMe"
@@ -130,7 +130,7 @@
               "id" : "388",
               "instanceId" : 1,
               "properties" : {
-                "structurizr.dsl.identifier" : "5c0b0640-a2ec-43f8-ae0a-440fd068fb0b"
+                "structurizr.dsl.identifier" : "d2b76a8f-5b98-4116-bb05-1493803a369f"
               },
               "tags" : "Container Instance"
             } ],
@@ -139,7 +139,7 @@
             "instances" : "4",
             "name" : "Data disk",
             "properties" : {
-              "structurizr.dsl.identifier" : "50752ad3-3863-4973-8076-3be6aab5ec74"
+              "structurizr.dsl.identifier" : "ac14e160-991a-4826-a2ed-b7c58ff19e45"
             },
             "tags" : "Element,Deployment Node,",
             "technology" : "HDD or NVMe"
@@ -151,7 +151,7 @@
             "id" : "383",
             "instanceId" : 1,
             "properties" : {
-              "structurizr.dsl.identifier" : "5ace0ef4-cdcf-4f31-9c13-d54c6168fa4d"
+              "structurizr.dsl.identifier" : "ee2c9ea1-d8f7-412f-9f9b-a774c6fcbc53"
             },
             "relationships" : [ {
               "description" : "Keeps its files in",
@@ -179,7 +179,7 @@
           "instances" : "3",
           "name" : "Server",
           "properties" : {
-            "structurizr.dsl.identifier" : "679ce396-f84b-4fc5-a341-07fc50fb0bac"
+            "structurizr.dsl.identifier" : "df19cd21-f99b-4e12-8519-e73d1166f809"
           },
           "tags" : "Element,Deployment Node,",
           "technology" : "Linux, JDK 26"
@@ -189,7 +189,7 @@
         "instances" : "1",
         "name" : "Rack A2",
         "properties" : {
-          "structurizr.dsl.identifier" : "5b66eba0-ce62-4a71-958e-6b6627f81310"
+          "structurizr.dsl.identifier" : "73ce0426-090a-44cf-8339-33104147b57f"
         },
         "tags" : "Element,Deployment Node"
       } ],
@@ -199,7 +199,7 @@
       "instances" : "1",
       "name" : "Site A",
       "properties" : {
-        "structurizr.dsl.identifier" : "6083a453-dc27-4725-b999-04c20fe0f035"
+        "structurizr.dsl.identifier" : "fbcd1837-5d48-42e0-a933-f2f05b47fe11"
       },
       "tags" : "Element,Deployment Node"
     }, {
@@ -213,7 +213,7 @@
               "id" : "395",
               "instanceId" : 1,
               "properties" : {
-                "structurizr.dsl.identifier" : "9f5ac3e0-14d9-493c-9cad-1393e959dee2"
+                "structurizr.dsl.identifier" : "39d7ad74-c878-46ee-a341-27b916a9542c"
               },
               "tags" : "Container Instance"
             } ],
@@ -222,7 +222,7 @@
             "instances" : "1",
             "name" : "SSD",
             "properties" : {
-              "structurizr.dsl.identifier" : "9f7919d0-2aca-46ac-9324-39fb33033b50"
+              "structurizr.dsl.identifier" : "0a38f173-4b72-49e6-896a-99f659216013"
             },
             "tags" : "Element,Deployment Node",
             "technology" : "NVMe"
@@ -234,7 +234,7 @@
               "id" : "398",
               "instanceId" : 1,
               "properties" : {
-                "structurizr.dsl.identifier" : "ffc4789d-936d-4d4b-b06b-67d2927a47c4"
+                "structurizr.dsl.identifier" : "c17bbde9-8fc2-4658-90b3-0d285db1f111"
               },
               "tags" : "Container Instance"
             } ],
@@ -243,7 +243,7 @@
             "instances" : "4",
             "name" : "Data disk",
             "properties" : {
-              "structurizr.dsl.identifier" : "510ce680-00fc-4b09-ba56-619876deed0c"
+              "structurizr.dsl.identifier" : "1f62c91d-49d8-4560-855d-872d7b44bc12"
             },
             "tags" : "Element,Deployment Node,",
             "technology" : "HDD or NVMe"
@@ -255,7 +255,7 @@
             "id" : "393",
             "instanceId" : 1,
             "properties" : {
-              "structurizr.dsl.identifier" : "5fb57008-8b29-48e5-9e23-88dfbf19ff42"
+              "structurizr.dsl.identifier" : "80cd4de3-1ab6-4a42-abdb-ef4f7b90c81e"
             },
             "relationships" : [ {
               "description" : "Keeps its files in",
@@ -283,7 +283,7 @@
           "instances" : "3",
           "name" : "Server",
           "properties" : {
-            "structurizr.dsl.identifier" : "da6de61f-ef4b-4908-a4e7-34fc48862270"
+            "structurizr.dsl.identifier" : "ed65d5f9-794d-4b9b-8f48-c78e78647e29"
           },
           "tags" : "Element,Deployment Node,",
           "technology" : "Linux, JDK 26"
@@ -293,7 +293,7 @@
         "instances" : "1",
         "name" : "Rack B1",
         "properties" : {
-          "structurizr.dsl.identifier" : "70b2e031-a4d3-46d4-88fd-69bba0da234c"
+          "structurizr.dsl.identifier" : "2d47ab60-060c-4611-a912-951a829cc70e"
         },
         "tags" : "Element,Deployment Node"
       } ],
@@ -303,7 +303,7 @@
       "instances" : "1",
       "name" : "Site B",
       "properties" : {
-        "structurizr.dsl.identifier" : "0bb9aeff-d951-4902-bec9-aac908326f36"
+        "structurizr.dsl.identifier" : "7d575c03-c81d-4760-b067-6ab1c6caa511"
       },
       "tags" : "Element,Deployment Node"
     }, {
@@ -313,7 +313,7 @@
       "instances" : "1",
       "name" : "Services",
       "properties" : {
-        "structurizr.dsl.identifier" : "98d4f9b0-2ab7-4076-a40e-e425fbf6347f"
+        "structurizr.dsl.identifier" : "f9a5c9f5-ba62-4213-91cb-328b7793e61a"
       },
       "softwareSystemInstances" : [ {
         "deploymentGroups" : [ "Rack A1", "Rack A2", "Rack B1" ],
@@ -321,7 +321,7 @@
         "id" : "401",
         "instanceId" : 1,
         "properties" : {
-          "structurizr.dsl.identifier" : "a8d4bad2-bda4-410e-b30c-743f8f95d204"
+          "structurizr.dsl.identifier" : "3d36e51e-5e4e-4bea-bed6-f027c8e7c4b1"
         },
         "softwareSystemId" : "7",
         "tags" : "Software System Instance"
@@ -331,7 +331,7 @@
         "id" : "405",
         "instanceId" : 1,
         "properties" : {
-          "structurizr.dsl.identifier" : "8b422309-d2c8-427d-8502-83c360a640f7"
+          "structurizr.dsl.identifier" : "d4d99b90-9655-48c3-894e-006ea9033415"
         },
         "relationships" : [ {
           "description" : "Scrapes metrics from",
@@ -360,7 +360,7 @@
         "id" : "409",
         "instanceId" : 1,
         "properties" : {
-          "structurizr.dsl.identifier" : "0c5a08c9-4bf1-40cc-9f52-3f50058a8c91"
+          "structurizr.dsl.identifier" : "e09bc731-c62b-493f-a990-27de0c9c7f55"
         },
         "relationships" : [ {
           "description" : "Places keys and tokens in the environment read by",
@@ -393,7 +393,7 @@
           "id" : "421",
           "instanceId" : 1,
           "properties" : {
-            "structurizr.dsl.identifier" : "1c194e1f-65c5-4903-a3a7-044d88d68e70"
+            "structurizr.dsl.identifier" : "3b211572-0dd6-43a6-8819-d75876e41390"
           },
           "tags" : "Container Instance"
         } ],
@@ -403,7 +403,7 @@
         "instances" : "5",
         "name" : "Simulated node",
         "properties" : {
-          "structurizr.dsl.identifier" : "8921c3ae-4748-4967-bfd4-37e37d0eb5ac"
+          "structurizr.dsl.identifier" : "e27b6f22-7418-48fc-95b8-0b265adef883"
         },
         "tags" : "Element,Deployment Node,"
       } ],
@@ -413,7 +413,7 @@
         "id" : "414",
         "instanceId" : 1,
         "properties" : {
-          "structurizr.dsl.identifier" : "836cbe92-1170-4c36-9b20-d1286b81a5a0"
+          "structurizr.dsl.identifier" : "8a3dfbe0-ec9e-4722-b296-e24b2432d25b"
         },
         "relationships" : [ {
           "description" : "Runs many nodes in one JVM, on simulated ports, as",
@@ -429,7 +429,7 @@
         "id" : "415",
         "instanceId" : 1,
         "properties" : {
-          "structurizr.dsl.identifier" : "2665e263-550d-4fd9-b288-a38d9a25e1a1"
+          "structurizr.dsl.identifier" : "6aba9673-f223-4a1d-b882-e25d620ea3a1"
         },
         "relationships" : [ {
           "description" : "Inspects the state after every step of",
@@ -445,7 +445,7 @@
         "id" : "417",
         "instanceId" : 1,
         "properties" : {
-          "structurizr.dsl.identifier" : "a5b89e32-1b88-450b-8287-87f306d57bd3"
+          "structurizr.dsl.identifier" : "f1246615-e536-4ddd-918a-bd1865c0cacd"
         },
         "relationships" : [ {
           "description" : "Draws random faults from",
@@ -468,7 +468,7 @@
       "instances" : "1",
       "name" : "Test JVM",
       "properties" : {
-        "structurizr.dsl.identifier" : "6a88522c-5eb4-4394-8302-c451a3f26161"
+        "structurizr.dsl.identifier" : "06226651-2e70-40d4-b0f4-84d1b594e86a"
       },
       "tags" : "Element,Deployment Node",
       "technology" : "JDK 26"
@@ -481,7 +481,7 @@
             "id" : "433",
             "instanceId" : 1,
             "properties" : {
-              "structurizr.dsl.identifier" : "25a9cab7-6c6e-4aa6-9b84-6658716b799a"
+              "structurizr.dsl.identifier" : "9e032e62-7033-46a6-b68a-e6d45cf53f0a"
             },
             "tags" : "Container Instance"
           }, {
@@ -490,7 +490,7 @@
             "id" : "435",
             "instanceId" : 1,
             "properties" : {
-              "structurizr.dsl.identifier" : "dddff772-4f4c-4e40-b576-2b8376b0aeca"
+              "structurizr.dsl.identifier" : "34f5c88b-58f2-4a53-99b0-21a8161696d9"
             },
             "tags" : "Container Instance"
           } ],
@@ -500,7 +500,7 @@
           "instances" : "1",
           "name" : "Loop device",
           "properties" : {
-            "structurizr.dsl.identifier" : "71cb4867-20db-447e-a231-68b46dff23c1"
+            "structurizr.dsl.identifier" : "a523e5be-82af-4333-a7c0-080fb721869e"
           },
           "tags" : "Element,Deployment Node"
         } ],
@@ -510,7 +510,7 @@
           "id" : "430",
           "instanceId" : 1,
           "properties" : {
-            "structurizr.dsl.identifier" : "0bf79ef3-4791-4176-b6b9-26f655b4a18b"
+            "structurizr.dsl.identifier" : "7886940f-8f7c-4250-a252-acec9ac13ad9"
           },
           "relationships" : [ {
             "description" : "Reads and writes blocks of",
@@ -532,7 +532,7 @@
         "instances" : "5",
         "name" : "Node process",
         "properties" : {
-          "structurizr.dsl.identifier" : "5be9ffc8-e434-4e5d-ba5c-4f1b5c8d3272"
+          "structurizr.dsl.identifier" : "f4cb4b8d-7d01-4fc7-ba60-15b252f0ef63"
         },
         "tags" : "Element,Deployment Node,",
         "technology" : "JDK 26"
@@ -543,7 +543,7 @@
         "id" : "424",
         "instanceId" : 1,
         "properties" : {
-          "structurizr.dsl.identifier" : "3cdc97a6-89b2-41b1-9dd6-eb6f7125b9eb"
+          "structurizr.dsl.identifier" : "8e3b1058-fcd3-4b4e-b584-f55262874e9b"
         },
         "relationships" : [ {
           "description" : "Starts, kills and partitions the processes of",
@@ -559,7 +559,7 @@
         "id" : "425",
         "instanceId" : 1,
         "properties" : {
-          "structurizr.dsl.identifier" : "4bf95394-65ea-4030-ad12-a4345b83dc80"
+          "structurizr.dsl.identifier" : "984a831a-75d9-455a-82f1-b1635a99aa98"
         },
         "tags" : "Container Instance"
       }, {
@@ -568,7 +568,7 @@
         "id" : "426",
         "instanceId" : 1,
         "properties" : {
-          "structurizr.dsl.identifier" : "773e08c6-a2eb-4f97-bcea-149a91b02586"
+          "structurizr.dsl.identifier" : "09eb1355-d3f0-4980-85b2-ba51e9bd03a4"
         },
         "relationships" : [ {
           "description" : "Runs long real-cluster runs with",
@@ -591,7 +591,7 @@
       "instances" : "1",
       "name" : "Machine or faculty cluster",
       "properties" : {
-        "structurizr.dsl.identifier" : "222b7e61-f9c3-4ecd-af53-a7b1b774a1ae"
+        "structurizr.dsl.identifier" : "f56a0347-4c62-42c1-92c0-6d6452b5638a"
       },
       "tags" : "Element,Deployment Node",
       "technology" : "Linux"
@@ -1018,7 +1018,7 @@
           "tags" : "Element,Component,Storage,Service,Rust",
           "technology" : "Rust"
         }, {
-          "description" : "The slots holding the headers of the objects this node holds (LocalInode: slot and generation), and the remap entries of objects that left, removed after the retention time.",
+          "description" : "Maps the ObjectId of each object this node holds to the disk and the address on it of its header, and keeps the remap entries of objects that left, removed after the retention time.",
           "documentation" : { },
           "group" : "2 Storage",
           "id" : "26",
@@ -1035,7 +1035,7 @@
             "sourceId" : "26",
             "tags" : "Relationship"
           }, {
-            "description" : "Reads and writes header slots on",
+            "description" : "Reads and writes headers and its entries on",
             "destinationId" : "22",
             "id" : "41",
             "sourceId" : "26",
@@ -1117,7 +1117,7 @@
           "tags" : "Element,Component,Storage,Service,Rust",
           "technology" : "Rust"
         }, {
-          "description" : "The node's storage as the upper groups see it: create, read and delete an object's header, content ranges, tags, relationship ends and edges, apply a batch of changes atomically, list the objects held, recover after a crash. Variants: in memory (for early work and the simulator), and on disk, which binds to the Rust storage engine through FFM. Its API speaks ObjectIds, versions, byte ranges and batches, so LocalInode, DiskId and DiskAddress never reach Kotlin.",
+          "description" : "The node's storage as the upper groups see it: create, read and delete an object's header, content ranges, tags, relationship ends and edges, apply a batch of changes atomically, list the objects held, recover after a crash. Variants: in memory (for early work and the simulator), and on disk, which binds to the Rust storage engine through FFM. Its API speaks ObjectIds, versions, byte ranges and batches, so DiskId and DiskAddress never reach Kotlin.",
           "documentation" : { },
           "group" : "2 Storage",
           "id" : "30",
@@ -2045,7 +2045,7 @@
           "tags" : "Element,Component,Objects,Service",
           "technology" : "Kotlin"
         }, {
-          "description" : "The replicated state of one object and the pure function that applies a command to it: the content, metadata and edges versions with compare-and-swap, tags, relationship ends, hierarchy edges, field locks, and the system tags it sets itself.",
+          "description" : "The replicated state of one object and the pure function that applies a command to it: the content, tag and relationship versions with compare-and-swap, tags, relationship ends, hierarchy edges, field locks, and the system tags it sets itself.",
           "documentation" : { },
           "group" : "9 Objects",
           "id" : "103",
@@ -5738,7 +5738,7 @@
         "order" : "17",
         "response" : false
       }, {
-        "description" : "Commit on 2 of 3: metadata version 2",
+        "description" : "Commit on 2 of 3: tag version 2",
         "id" : "67",
         "order" : "18",
         "response" : false

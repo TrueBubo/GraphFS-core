@@ -1,4 +1,4 @@
-// Group 9, Objects: anything with replicas of its own (a file, a directory, an entity, a chunk),
+// Group 9, Objects: anything with replicas of its own (a file, an entity, a chunk),
 // its replicated state, and where it is now. See docs/data-model.md for ObjectId and GlobalInode.
 
 group "9 Objects" {
@@ -10,7 +10,7 @@ group "9 Objects" {
         }
     }
 
-    objectStateMachine = component "Object state machine" "The replicated state of one object and the pure function that applies a command to it: the content, metadata and edges versions with compare-and-swap, tags, relationship ends, hierarchy edges, field locks, and the system tags it sets itself." "Kotlin" "Objects,Pure" {
+    objectStateMachine = component "Object state machine" "The replicated state of one object and the pure function that applies a command to it: the content, tag and relationship versions with compare-and-swap, tags, relationship ends, hierarchy edges, field locks, and the system tags it sets itself." "Kotlin" "Objects,Pure" {
         properties {
             kind "pure"
             tests "RFT-01 CON-08 CON-09 TAG-01 TAG-13 TAG-14 I4"

@@ -2,7 +2,7 @@
 
 Most values in GraphFS are numbers or strings underneath: node IDs, inode numbers, versions,
 timestamps, sizes, names. As raw `Int`, `Long` and `String`, the compiler cannot tell a node ID
-from a disk ID, or a local inode from a global one. Each such mix-up is a bug that shows only on
+from a disk ID, or an object's identity from its address. Each such mix-up is a bug that shows only on
 another node or after a migration. This document gives each meaning its own Kotlin type, so that
 mixing two of them up does not compile.
 
@@ -12,7 +12,7 @@ INO-02 refer to [tests.md](tests.md).
 
 - [What can be mixed up](#what-can-be-mixed-up)
 - [Rules](#rules)
-- [1. Objects: identity, address, slot](#1-objects-identity-address-slot)
+- [1. Objects: identity and address](#1-objects-identity-and-address)
 - [2. Cluster and nodes](#2-cluster-and-nodes)
 - [3. Versions, Raft and consistency](#3-versions-raft-and-consistency)
 - [4. Time](#4-time)
@@ -27,12 +27,12 @@ INO-02 refer to [tests.md](tests.md).
 
 | what | underneath | types |
 |---|---|---|
-| an object's identity, its address in the cluster, its slot on a disk | `UUID`, `"1.3.4:f81d…@1"`, `Long` | `ObjectId`, `GlobalInode`, `LocalInode` |
+| an object's identity, its address in the cluster | `UUID`, `"1.3.4:f81d…@1"`, `"1.3.4@1"` | `ObjectId`, `GlobalInode`, `Location` |
 | nodes, disks, racks, sites | `Int` | `NodeId`, `DiskId`, `RackId`, `SiteId` |
-| versions and counters | `Long` | `ContentVersion`, `MetadataVersion`, `EdgesVersion`, `RaftTerm`, `LogIndex`, `Generation`, `HeartbeatVersion`, `RingEpoch`, `ConfigVersion`, `InodeSequence` |
-| times | `Long` | `WallTime`, `MonotonicTime`, `TagValue.Timestamp` |
-| sizes and positions | `Long` | `ByteSize`, `ContentOffset`, `DiskAddress`, `ChunkIndex` |
-| names | `String` | `Name`, `Path`, `TagKey`, `RelationType`, `Iri`, `LanguageTag`, `UserId` |
+| versions and counters | `Long` | `ContentVersion`, `TagVersion`, `RelationshipVersion`, `RaftTerm`, `LogIndex`, `Generation`, `HeartbeatVersion`, `RingEpoch`, `ConfigVersion`, `InodeSequence` |
+| times | `Long` | `WallTime`, `MonotonicTime`, `Bson.DateTime` |
+| sizes and positions | `Long` (a `DiskLocation` is an `Int` and a `Long`) | `ByteSize`, `ContentOffset`, `DiskAddress`, `DiskLocation`, `ChunkIndex` |
+| names | `String` | `Name`, `Path`, `TagKey`, `RelationType`, `UserId`, `CollectionName` |
 | identifiers of requests and parts | `UUID` | `ClusterId`, `RaftGroupId`, `RequestId`, `JobId`, `StreamId`, `EventId`, `TagId`, `RelationshipId` |
 | positions on the hash ring | `Long` | `KeyHash`, `RingToken` |
 | links between objects | | `HierarchyEdge`, `Relationship` |
@@ -45,15 +45,15 @@ INO-02 refer to [tests.md](tests.md).
    through an interface such as `Comparable` or `ClusterWide`. Hot paths (the placer, index
    pages) keep primitive arrays inside, as the placer in `FileBalancing` does, and use the typed
    values at their interfaces.
-2. **Identity, address and slot are three things.** Compare objects and key maps by `ObjectId`.
-   Send `GlobalInode` between nodes. Only the storage module uses `LocalInode`.
+2. **Identity and address are two things.** Compare objects and key maps by `ObjectId`.
+   Send `GlobalInode` between nodes.
 3. **Node-local values never leave their node.** Every value type implements one of two
    interfaces, `NodeLocal` or `ClusterWide`. `Transport.send` takes only a `ClusterWide`, so
    sending a node-local value does not compile. The compiler cannot see inside a message, so
    test ARC-05 checks the rest: every field of a `ClusterWide` class is `ClusterWide` too (or a
    primitive, a `String`, a `UUID`, or a collection of these), and no class implements both
    interfaces. A node-local type that one module owns is also `internal` to that module
-   (`LocalInode`, `DiskId`, `DiskAddress`), so no other module can even name it.
+   (`DiskId`, `DiskAddress`, `DiskLocation`), so no other module can even name it.
 4. **A value that exists is valid.** Constructors check their input: a `Name` has no slash, a
    `NodeId` is not negative, `k` is at least 1. Code that receives one does not check again.
 5. **Arithmetic only where it means something.** An offset plus a size is an offset, and two
@@ -61,8 +61,8 @@ INO-02 refer to [tests.md](tests.md).
 
 ```kotlin
 /**
- * A value that means something only on the node that made it: a slot on its disk, a position on
- * its disk, a reading of its clock. It must never reach another node.
+ * A value that means something only on the node that made it: a position on its disk, a reading
+ * of its clock. It must never reach another node.
  */
 interface NodeLocal
 
@@ -78,10 +78,10 @@ interface Transport {
 }
 ```
 
-## 1. Objects: identity, address, slot
+## 1. Objects: identity and address
 
-An object is anything with its own replicas: a file, a directory, an entity (such as a project
-or a person), a chunk of a huge file, or a chunk of an index. Each object has three kinds of
+An object is anything with its own replicas: a file (which can hold content, children, or both),
+an entity (such as a project or a person), a chunk of a huge file, or a chunk of an index. Each object has two kinds of
 number, and mixing them up is the bug this whole document is about:
 
 - **`ObjectId`** is *which* object it is: a UUID given when the object is created. It never
@@ -90,8 +90,12 @@ number, and mixing them up is the bug this whole document is about:
   `ObjectId`, and a sequence number that grows with every change of the replicas. This is what
   nodes send each other. It goes stale when the object migrates or is
   repaired, and a stale one is redirected (INO-02).
-- **`LocalInode`** is where one node keeps the object's header: a slot of the inode table on its
-  disk. It means nothing on any other node.
+
+There is no third, node-local number. A node finds the header of a replica it holds by the
+`ObjectId`, in its inode table, which gives the header's `DiskLocation`: which of the node's
+disks holds it, and where on that disk. An `ObjectId` is never reused, so a stale reference can
+never reach a different object, and the table needs no slot numbers or generations to tell a new
+object from a deleted one.
 
 ```kotlin
 /**
@@ -155,23 +159,20 @@ data class GlobalInode(val holders: ReplicaSet, val id: ObjectId, val sequence: 
         return sequence > other.sequence
     }
 
+    /** The same address without the object's ID, for a table keyed by [ObjectId]. */
+    val location get() = Location(holders, sequence)
+
     override fun toString() = "$holders:$id@${sequence.value}"
 }
 
 /**
- * A slot of the inode table on this node's disk, and how many times the slot has been reused. A
- * slot is reused after a delete, and the generation tells the new object from the old one.
- * Internal to the storage module, so no other module, and so no other node, can name it.
+ * Where an object is, without saying which object: what a table keyed by [ObjectId] stores, since
+ * the key already names it. [of] gives back the full address.
  */
-@JvmInline
-internal value class LocalInode(val packed: Long) : NodeLocal {
-    val slot: Int get() = (packed ushr 32).toInt()
-    val generation: Int get() = packed.toInt()
+data class Location(val holders: ReplicaSet, val sequence: InodeSequence) : ClusterWide {
+    fun of(id: ObjectId) = GlobalInode(holders, id, sequence)
 
-    companion object {
-        fun of(slot: Int, generation: Int) =
-            LocalInode((slot.toLong() shl 32) or (generation.toLong() and 0xFFFF_FFFFL))
-    }
+    override fun toString() = "$holders@${sequence.value}"
 }
 ```
 
@@ -180,37 +181,91 @@ The lookups between them:
 ```kotlin
 /** The storage module's tables. */
 internal interface InodeTables {
-    /** The header slot of an object this node holds, or null if it holds none. */
-    fun slotOf(id: ObjectId): LocalInode?
+    /** Where the header of an object this node holds is on the disk, or null if it holds none. */
+    fun headerOf(id: ObjectId): DiskLocation?
 
-    /** Where an object that left this node went: the inode remaps of the disk layout (INO-02). */
-    fun movedTo(id: ObjectId): GlobalInode?
+    /**
+     * Where an object that left this node went: the inode remaps of the disk layout (INO-02). A remap
+     * entry is keyed by the object's ID, so it keeps only the [Location].
+     */
+    fun movedTo(id: ObjectId): Location?
+}
+
+/** The name of a collection in a [Storage]: the entries of one index. */
+@JvmInline
+value class CollectionName(val value: String) : ClusterWide
+
+/**
+ * An operation that a [Storage] provides: its name, such as `get` or `set`, and the types of its
+ * parameters, so that two operations of the same name are told apart. Node-local, because a class
+ * reference means nothing to another process.
+ */
+data class Signature(val name: String, val parameterTypes: List<kotlin.reflect.KClass<*>>) : NodeLocal {
+    companion object {
+        fun of(name: String, vararg parameterTypes: kotlin.reflect.KClass<*>) = Signature(name, parameterTypes.toList())
+    }
+}
+
+/** Where indexes keep their entries: its operations, each under its own [Signature]. */
+interface Storage<In, Out> {
+    val operations: HashMap<Signature, (In) -> Out>
+
+    /** The operation under [signature]. Throws if this storage has none. */
+    operator fun get(signature: Signature): (In) -> Out = operations.getValue(signature)
 }
 
 /**
- * Where every object in the cluster is now: a global index keyed by [ObjectId]. An entry is added
- * when the object is created, and the placers update it on every migration and repair. An update
- * with a lower [InodeSequence] than the entry's is ignored. A lookup falls back to it when the
- * trail of remap entries is lost (INO-05).
+ * A map from keys to values. The inode index, the location caches and the global tag and
+ * relationship indexes ([GenericIndex]) are all indexes.
  */
-interface InodeIndex {
-    fun current(id: ObjectId): GlobalInode?
+interface Index<KeyType, ValueType, StorageType : Storage<*, *>> {
+    /** Where the index keeps its entries. */
+    fun storage(): StorageType
+
+    /** The collection in [storage] that holds the entries. */
+    fun collectionName(): CollectionName
+
+    /** `index[key]`: the value stored under [key], or null if there is none. */
+    operator fun get(key: KeyType): ValueType?
+
+    /** `index[key] = value`: stores [value] under [key], adding the entry or replacing the one there. */
+    operator fun set(key: KeyType, value: ValueType)
 }
 
-/** Where a node last heard that objects are. Redirects update it, but never to a lower sequence (INO-03). */
-interface LocationCache {
-    fun lastKnown(id: ObjectId): GlobalInode?
-    fun learn(address: GlobalInode)
+/** An index whose keys are ordered, so that it can return every entry in a range of keys. */
+interface RangeQueryable<KeyType : Comparable<KeyType>, ValueType> {
+    /** `index[from..to]`: the entries with a key in [range], both ends included, in key order. */
+    operator fun get(range: ClosedRange<KeyType>): Sequence<Pair<KeyType, ValueType>>
+
+    /** `index[from..<to]`: the entries with a key in [range], the end excluded, in key order. */
+    operator fun get(range: OpenEndRange<KeyType>): Sequence<Pair<KeyType, ValueType>>
+}
+
+/**
+ * Where every object in the cluster is now. An entry is added when the object is created, and the
+ * placers set it on every migration and repair. A set with a lower [InodeSequence] than the
+ * entry's is ignored. A lookup falls back to it when the trail of remap entries is lost (INO-05).
+ */
+interface InodeIndex<StorageType : Storage<*, *>> : Index<ObjectId, GlobalInode, StorageType> {
+    override fun collectionName() = CollectionName("_inode")
+}
+
+/**
+ * Where a node last heard that objects are. Redirects set its entries. A set with a lower
+ * [InodeSequence] than the entry's is ignored (INO-03).
+ */
+interface LocationCache<StorageType : Storage<*, *>> : Index<ObjectId, GlobalInode, StorageType> {
+    override fun collectionName() = CollectionName("_location")
 }
 ```
 
 An example of one file's life:
 
-| step | `ObjectId` | `GlobalInode` | `LocalInode` |
+| step | `ObjectId` | `GlobalInode` | inode tables |
 |---|---|---|---|
-| node 7 creates a file with replicas on nodes 1, 3, 4 | `f81d…` | `1.3.4:f81d…@1` | node 1: slot 40; node 3: slot 5; node 4: slot 91 |
-| node 4 dies; repair copies the file to node 6 | `f81d…` | `1.3.6:f81d…@2` | node 6: slot 17; slot 91 on node 4 is invalid when it returns, and freed |
-| the placer migrates the replica from node 1 to node 2 | `f81d…` | `2.3.6:f81d…@3` | node 2: slot 8; node 1 remembers `f81d… → 2.3.6:f81d…@3` |
+| node 7 creates a file with replicas on nodes 1, 3, 4 | `f81d…` | `1.3.4:f81d…@1` | nodes 1, 3 and 4 each map `f81d…` to the header they wrote |
+| node 4 dies; repair copies the file to node 6 | `f81d…` | `1.3.6:f81d…@2` | node 6 maps `f81d…` to its new header; node 4 drops its stale copy when it returns |
+| the placer migrates the replica from node 1 to node 2 | `f81d…` | `2.3.6:f81d…@3` | node 2 maps `f81d…` to its new header; node 1 frees its copy and remembers `f81d… → 2.3.6@3` |
 
 The inode index follows each step: `f81d…` maps to `1.3.4@1`, then `1.3.6@2`, then `2.3.6@3`. Every
 tag, relationship and permission that refers to the file holds `f81d…` all along. None of
@@ -264,8 +319,9 @@ data class Heartbeat(val generation: Generation, val version: HeartbeatVersion) 
 
 ## 3. Versions, Raft and consistency
 
-An object has three versions, because its content, metadata and edges change independently and
-at different consistency levels (RFT-05). A Raft group belongs to one replica set and serves every
+An object has three versions, because its content, its tags and its relationships change
+independently and at different consistency levels (RFT-05). Hierarchy edges are links between
+objects too, so they count under the relationship version. A Raft group belongs to one replica set and serves every
 object that set holds, so it has an ID of its own, kept when a dead member is replaced. A migration
 of one object moves it to the group of its new replica set.
 
@@ -276,20 +332,22 @@ value class ContentVersion(val value: Long) : Comparable<ContentVersion>, Cluste
     override fun compareTo(other: ContentVersion) = value.compareTo(other.value)
 }
 
+/** Grows with every change of the object's tags. */
 @JvmInline
-value class MetadataVersion(val value: Long) : Comparable<MetadataVersion>, ClusterWide {
-    fun next() = MetadataVersion(value + 1)
-    override fun compareTo(other: MetadataVersion) = value.compareTo(other.value)
+value class TagVersion(val value: Long) : Comparable<TagVersion>, ClusterWide {
+    fun next() = TagVersion(value + 1)
+    override fun compareTo(other: TagVersion) = value.compareTo(other.value)
 }
 
+/** Grows with every change of the object's relationships and hierarchy edges. */
 @JvmInline
-value class EdgesVersion(val value: Long) : Comparable<EdgesVersion>, ClusterWide {
-    fun next() = EdgesVersion(value + 1)
-    override fun compareTo(other: EdgesVersion) = value.compareTo(other.value)
+value class RelationshipVersion(val value: Long) : Comparable<RelationshipVersion>, ClusterWide {
+    fun next() = RelationshipVersion(value + 1)
+    override fun compareTo(other: RelationshipVersion) = value.compareTo(other.value)
 }
 
 /** What a client saw, and what a compare-and-swap checks against (RFT-01, CON-09). */
-data class ObjectVersion(val content: ContentVersion, val metadata: MetadataVersion, val edges: EdgesVersion) : ClusterWide
+data class ObjectVersion(val content: ContentVersion, val tags: TagVersion, val relationships: RelationshipVersion) : ClusterWide
 
 @JvmInline
 value class RaftTerm(val value: Long) : Comparable<RaftTerm>, ClusterWide {
@@ -329,7 +387,7 @@ There are three times, and they must not be confused:
 - **`MonotonicTime`** is a reading of this node's monotonic clock. It is used for timeouts,
   leases (measured as durations here, with the drift factor as a margin) and the last heartbeat
   heard from each node (MEM-07). It is node-local.
-- **`TagValue.Timestamp`** is a time that belongs to the data, such as when a measurement was
+- **`Bson.DateTime`** in a tag is a time that belongs to the data, such as when a measurement was
   taken. GraphFS stores it and does not interpret it (LIM-05).
 
 ```kotlin
@@ -402,20 +460,25 @@ sealed interface ContentLayout : ClusterWide {
 @JvmInline
 internal value class DiskId(val value: Int) : NodeLocal
 
-/** A position on one of this node's disks. Internal to the storage module. */
+/** A position on one of this node's disks, without saying which. Internal to the storage module. */
 @JvmInline
 internal value class DiskAddress(val bytes: Long) : NodeLocal
+
+/** A position on a given disk of this node. Internal to the storage module. */
+internal data class DiskLocation(val disk: DiskId, val address: DiskAddress) : NodeLocal
 ```
 
 ## 6. Namespace
 
-A name belongs to the edge between a directory and its child, not to the child. One file can
-then have different names in different directories (NSP-03), and renaming a directory changes one
-edge, however many objects are below it (NSP-06). A path is what a client types. It is not an
-identity: an object can have many paths, and a rename above changes them.
+A name belongs to the edge between a parent and its child, not to the child. One file can then
+have different names under different parents (NSP-03), and renaming a file changes one edge,
+however many objects are below it (NSP-06). There is no separate directory kind: any file can
+have children, and content as well. "Directory" is only an informal name for a file with
+children. A path is what a client types. It is not an identity: an object can have many paths,
+and a rename above changes them.
 
 ```kotlin
-enum class ObjectKind : ClusterWide { FILE, DIRECTORY, ENTITY, CHUNK, INDEX_CHUNK }
+enum class ObjectKind : ClusterWide { FILE, ENTITY, CHUNK, INDEX_CHUNK }
 
 /** One component of a path. */
 @JvmInline
@@ -439,7 +502,7 @@ data class Path(val names: List<Name>) : ClusterWide {
 }
 
 /**
- * A directory entry: [child] is called [name] in [parent]. Stored on both ends: the parent
+ * A parent-child link: [child] is called [name] under [parent]. Stored on both ends: the parent
  * lists its children, the child lists its parents.
  */
 data class HierarchyEdge(val parent: ObjectId, val name: Name, val child: ObjectId) : ClusterWide
@@ -448,28 +511,15 @@ data class HierarchyEdge(val parent: ObjectId, val name: Name, val child: Object
 ## 7. Tags and relationships
 
 Tags hold data. Relationships link objects. A tag value never holds an `ObjectId`, so every link
-between objects is a `Relationship`, stored on both ends and followed either way (TAG-02). This
-is the split RDF makes between datatype properties and object properties, which keeps the
-mapping to DCAT-AP and PROV-O direct (CNF):
+between objects is a `Relationship`, stored on both ends and followed either way (TAG-02).
 
-- A triple whose object is a literal becomes a tag.
-- A triple whose object is a resource outside GraphFS becomes a tag with an `Iri` value.
-- A triple whose object is a GraphFS object becomes a `Relationship`.
+Tags and relationships are not RDF. A tag key and a relation type are names that users choose,
+and a tag value is plain BSON. RDF is one format that can be mapped onto them, for DCAT-AP and
+PROV-O (CNF). The mapping lives outside these types, in the conformance suite: an IRI is stored as
+text, and a language-tagged or typed literal as a document of its parts.
 
 ```kotlin
-/** An absolute IRI, such as `http://www.w3.org/ns/dcat#Dataset`. */
-@JvmInline
-value class Iri(val value: String) : ClusterWide {
-    init {
-        require(':' in value && value.none { it.isWhitespace() }) { "not an IRI: '$value'" }
-    }
-}
-
-/** A BCP 47 language tag, such as `cs` or `en-GB`. */
-@JvmInline
-value class LanguageTag(val value: String) : ClusterWide
-
-/** The name of a tag: a short name (`project`) or an IRI (`http://www.w3.org/ns/dcat#keyword`). */
+/** The name of a tag, such as `project` or `size`. */
 @JvmInline
 value class TagKey(val value: String) : ClusterWide {
     init {
@@ -486,72 +536,115 @@ value class TagKey(val value: String) : ClusterWide {
 @JvmInline
 value class TagId(val value: UUID) : ClusterWide
 
-data class Tag(val id: TagId, val key: TagKey, val value: TagValue) : ClusterWide
+data class Tag(val id: TagId, val key: TagKey, val value: Bson) : ClusterWide
 
 /**
- * The type of a tag value. Each pair of tag key and type has its own index (TAG-07). Values of
- * different types sort in the order of this enum, as MongoDB sorts BSON types, so `> 5` never
- * matches text (TAG-08).
+ * A BSON value: the value of a tag, and what the global tag and relationship indexes store as keys
+ * and values. There is no other kind of tag value. As in MongoDB, a position is a GeoJSON
+ * [Document] and an embedding an [Array] of numbers, and the geo and vector indexes read them in
+ * that shape. A typed query (TAG-07) asks for one subclass.
+ *
+ * Values compare as MongoDB compares them: first by type, in the order of [rank], then by value,
+ * so `5 < "a"` and a range of numbers never matches text (TAG-08). Numbers of different types
+ * compare by value, so `Int32(1)` and `Double(1.0)` compare as equal, although `equals` tells them
+ * apart. [MinKey] and [MaxKey] sort before and after everything, to leave one end of a range open.
  */
-enum class ValueType : ClusterWide { BOOL, NUMBER, TEXT, LANG_TEXT, TIMESTAMP, IRI, TYPED, GEO, VECTOR, DOCUMENT }
+sealed class Bson : Comparable<Bson>, ClusterWide {
+    data object MinKey : Bson()
+    data object Null : Bson()
+    data class Int32(val value: Int) : Bson()
+    data class Int64(val value: Long) : Bson()
+    data class Double(val value: kotlin.Double) : Bson()
+    data class Decimal128(val value: BigDecimal) : Bson()
+    data class Text(val value: String) : Bson()
 
-sealed class TagValue(val type: ValueType) : ClusterWide {
-    data class Bool(val value: Boolean) : TagValue(ValueType.BOOL)
-    data class Integer(val value: Long) : TagValue(ValueType.NUMBER)
-    data class Decimal(val value: BigDecimal) : TagValue(ValueType.NUMBER)
-    data class Text(val value: String) : TagValue(ValueType.TEXT)
-    data class LangText(val value: String, val language: LanguageTag) : TagValue(ValueType.LANG_TEXT)
+    /** Fields keep their order, as in BSON. */
+    data class Document(val fields: Map<String, Bson>) : Bson()
+    data class Array(val items: List<Bson>) : Bson()
 
-    /** A time that belongs to the data, such as when a measurement was taken. */
-    data class Timestamp(val value: java.time.Instant) : TagValue(ValueType.TIMESTAMP)
+    class Binary(val bytes: ByteArray) : Bson() {
+        override fun equals(other: Any?) = other is Binary && bytes.contentEquals(other.bytes)
+        override fun hashCode() = bytes.contentHashCode()
+    }
 
-    /** A link to something outside GraphFS: a web page, a Wikidata item, a vocabulary term. */
-    data class IriValue(val value: Iri) : TagValue(ValueType.IRI)
+    data class Bool(val value: Boolean) : Bson()
+    data class DateTime(val value: java.time.Instant) : Bson()
+    data object MaxKey : Bson()
 
-    /** A literal of a datatype GraphFS does not interpret, kept as written (CNF-05). */
-    data class Typed(val lexical: String, val datatype: Iri) : TagValue(ValueType.TYPED)
+    /** Where this value's type sorts among BSON types. All numbers share one rank. */
+    private val rank: Int
+        get() = when (this) {
+            MinKey -> 0
+            Null -> 1
+            is Int32, is Int64, is Double, is Decimal128 -> 2
+            is Text -> 3
+            is Document -> 4
+            is Array -> 5
+            is Binary -> 6
+            is Bool -> 7
+            is DateTime -> 8
+            MaxKey -> 9
+        }
 
-    data class Geo(val latitude: Double, val longitude: Double) : TagValue(ValueType.GEO) {
-        init {
-            require(latitude in -90.0..90.0 && longitude in -180.0..180.0) { "not a position: $latitude, $longitude" }
+    override fun compareTo(other: Bson): Int {
+        val byType = rank.compareTo(other.rank)
+        if (byType != 0) return byType
+        return when (this) {
+            MinKey, Null, MaxKey -> 0
+            is Int32, is Int64, is Double, is Decimal128 -> compareNumbers(this, other)
+            is Text -> value.compareTo((other as Text).value)
+            is Document -> lexicographic(fields.entries, (other as Document).fields.entries) { a, b ->
+                a.key.compareTo(b.key).takeIf { it != 0 } ?: a.value.compareTo(b.value)
+            }
+            is Array -> lexicographic(items, (other as Array).items) { a, b -> a.compareTo(b) }
+            is Binary -> {
+                val o = other as Binary
+                bytes.size.compareTo(o.bytes.size).takeIf { it != 0 } ?: java.util.Arrays.compareUnsigned(bytes, o.bytes)
+            }
+            is Bool -> value.compareTo((other as Bool).value)
+            is DateTime -> value.compareTo((other as DateTime).value)
         }
     }
 
-    class Vector(val values: FloatArray) : TagValue(ValueType.VECTOR) {
-        override fun equals(other: Any?) = other is Vector && values.contentEquals(other.values)
-        override fun hashCode() = values.contentHashCode()
-    }
+    private companion object {
+        /** NaN sorts before every other number, as in MongoDB, and the infinities at the ends. */
+        fun numberRank(v: Bson) = when {
+            v is Double && v.value.isNaN() -> 0
+            v is Double && v.value == kotlin.Double.NEGATIVE_INFINITY -> 1
+            v is Double && v.value == kotlin.Double.POSITIVE_INFINITY -> 3
+            else -> 2
+        }
 
-    data class Document(val fields: Map<TagKey, TagValue>) : TagValue(ValueType.DOCUMENT)
-}
+        fun decimal(v: Bson): BigDecimal = when (v) {
+            is Int32 -> BigDecimal(v.value)
+            is Int64 -> BigDecimal.valueOf(v.value)
+            is Double -> BigDecimal(v.value)
+            is Decimal128 -> v.value
+            else -> error("not a number: $v")
+        }
 
-/**
- * The order of range indexes and sorting: by type first, then by value. GEO, VECTOR and DOCUMENT
- * values have their own index kinds (R-tree, vector index) and no order here.
- */
-object TagValueOrder : Comparator<TagValue> {
-    override fun compare(a: TagValue, b: TagValue): Int {
-        if (a.type != b.type) return a.type.compareTo(b.type)
-        return when (a) {
-            is TagValue.Bool -> a.value.compareTo((b as TagValue.Bool).value)
-            is TagValue.Integer, is TagValue.Decimal -> number(a).compareTo(number(b))
-            is TagValue.Text -> a.value.compareTo((b as TagValue.Text).value)
-            is TagValue.LangText -> compareValuesBy(a, b as TagValue.LangText, { it.value }, { it.language.value })
-            is TagValue.Timestamp -> a.value.compareTo((b as TagValue.Timestamp).value)
-            is TagValue.IriValue -> a.value.value.compareTo((b as TagValue.IriValue).value.value)
-            is TagValue.Typed -> compareValuesBy(a, b as TagValue.Typed, { it.datatype.value }, { it.lexical })
-            is TagValue.Geo, is TagValue.Vector, is TagValue.Document -> error("${a.type} values have no order")
+        fun compareNumbers(a: Bson, b: Bson): Int {
+            val byRank = numberRank(a).compareTo(numberRank(b))
+            return if (byRank != 0 || numberRank(a) != 2) byRank else decimal(a).compareTo(decimal(b))
+        }
+
+        fun <T> lexicographic(a: Collection<T>, b: Collection<T>, compare: (T, T) -> Int): Int {
+            for ((x, y) in a.zip(b)) compare(x, y).let { if (it != 0) return it }
+            return a.size.compareTo(b.size)
         }
     }
-
-    private fun number(v: TagValue): BigDecimal = when (v) {
-        is TagValue.Integer -> BigDecimal.valueOf(v.value)
-        is TagValue.Decimal -> v.value
-        else -> error("not a number: $v")
-    }
 }
 
-/** The type of a relationship: a short name or an IRI (`prov:wasDerivedFrom`, `dcat:distribution`). */
+/** Kotlin values as BSON, so that a range reads `"a".bson..2.bson`. */
+val Int.bson: Bson get() = Bson.Int32(this)
+val Long.bson: Bson get() = Bson.Int64(this)
+val Double.bson: Bson get() = Bson.Double(this)
+val BigDecimal.bson: Bson get() = Bson.Decimal128(this)
+val String.bson: Bson get() = Bson.Text(this)
+val Boolean.bson: Bson get() = Bson.Bool(this)
+val java.time.Instant.bson: Bson get() = Bson.DateTime(this)
+
+/** The type of a relationship, such as `derivedFrom` or `memberOf`. */
 @JvmInline
 value class RelationType(val value: String) : ClusterWide
 
@@ -596,7 +689,13 @@ value class RingEpoch(val value: Long) : Comparable<RingEpoch>, ClusterWide {
 }
 
 /** One entry of a global index: [owner] has a tag [tag] with this value. */
-data class IndexEntry(val index: IndexId, val value: TagValue, val owner: ObjectId, val tag: TagId) : ClusterWide
+data class IndexEntry(val index: IndexId, val value: Bson, val owner: ObjectId, val tag: TagId) : ClusterWide
+
+/**
+ * A global tag or relationship index, keyed and valued by BSON (TAG-07). Its keys are ordered as
+ * BSON values, so it answers range queries such as `size >= 5`: `index[5.bson..Bson.MaxKey]` (TAG-08).
+ */
+interface GenericIndex<StorageType : Storage<*, *>> : Index<Bson, Bson, StorageType>, RangeQueryable<Bson, Bson>
 ```
 
 ## 9. Requests, jobs, security and configuration
@@ -636,11 +735,12 @@ enum class Role : ClusterWide { READER, WRITER, INDEX_CREATOR, PLACEMENT, PLUGIN
 
 enum class Operation : ClusterWide { CREATE, READ, UPDATE, DELETE }
 
-enum class GrantTarget : ClusterWide { DIRECTORY, FILE, METADATA }
+/** What a grant covers on a file: its content, its children, or its tags and relationships. */
+enum class GrantTarget : ClusterWide { CONTENT, CHILDREN, METADATA }
 
 /**
  * A right of a user or group to do [operation] on [target]s below [root]. The root is an object,
- * not a path, so renaming the directory keeps the right on it.
+ * not a path, so renaming the root keeps the right on it.
  */
 data class Grant(val holder: Principal, val operation: Operation, val target: GrantTarget, val root: ObjectId) : ClusterWide
 
@@ -650,23 +750,3 @@ value class ConfigVersion(val value: Long) : Comparable<ConfigVersion>, ClusterW
     override fun compareTo(other: ConfigVersion) = value.compareTo(other.value)
 }
 ```
-
-## What this changes against the consultations
-
-- **The inode suffix becomes a permanent `ObjectId`.** In the consultations, the suffix was
-  unique only within its set of nodes and changed with a migration, and tags held local IDs that had
-  to be translated on every migration. Here every object gets a UUID when it is created, which
-  never changes, so tags, relationships and permissions hold it directly. A migration rewrites nothing
-  outside the migrated object (INO-06 has nothing left to translate), and provenance gets a
-  permanent identifier (INO-09). `LocalInode` stays only as the slot on the disk.
-- **Names live on hierarchy edges.** The last consultation stored the last component of the name
-  on the object. On the edge, rename still changes one record, and a file can have a different
-  name in each directory, as discussed earlier (the rename is an operation on the edge).
-- **`location` is no longer a stored tag.** Paths come from hierarchy edges. A path index can be
-  added as a derived index, but it is not the source of truth. That leaves the tag key
-  `location` free for users, for example for coordinates, which was the clash in TAG-07.
-- **Objects link only through relationships.** Tag values hold data, never `ObjectId`s, so there
-  is no second, one-way kind of link to keep consistent.
-- **The inode index.** An inode whose remap entry is gone is looked up by its `ObjectId` in the
-  inode index (`InodeIndex`), which the placers update on every migration and repair (INO-05).
-

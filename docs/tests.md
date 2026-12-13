@@ -231,7 +231,7 @@ copy-on-write with an atomic pointer switch.
 ## 7. Data model: tags and relationships (TAG)
 
 All metadata except names are tags: type, size, provenance and anything a user adds. Names live
-on hierarchy edges. A tag's value is a scalar, a document, or an IRI, and never points to another
+on hierarchy edges. A tag's value is a scalar or a document, and never points to another
 object: links between objects are relationships. An entity (such as a project or a person) is an
 object of its own, so relationships can point to it. Every tag belongs to one object and is keyed
 by its own UUID.
