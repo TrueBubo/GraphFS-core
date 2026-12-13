@@ -1,7 +1,7 @@
 // Group 2, Storage: one node's disk. Node-local: nothing here is sent to another node, and only
 // this group sees LocalInode, DiskId and DiskAddress. Upper groups use `objectStore`.
 // Everything below `objectStore` is the storage engine, a Rust library inside the node's process,
-// called through FFM (D16, README.md rule 8).
+// called through FFM (README.md rule 8).
 
 group "2 Storage" {
 
@@ -10,15 +10,13 @@ group "2 Storage" {
             kind "port"
             variants "file, raw"
             tests "STO-11 STO-17"
-            open "D16"
         }
     }
 
-    superblock = component "Superblocks" "Two alternating copies of the disk's root record: cluster ID, node ID, the ObjectId counter, and where the WAL, the inode table and the free-space map are. Mounts from the newest copy with a valid checksum." "Rust" "Storage,Service,Rust" {
+    superblock = component "Superblocks" "Two alternating copies of the disk's root record: cluster ID, node ID, and where the WAL, the inode table and the free-space map are. Mounts from the newest copy with a valid checksum." "Rust" "Storage,Service,Rust" {
         properties {
             kind "service"
             tests "STO-01 STO-02 MCL-01 MCL-02"
-            open "D16"
         }
     }
 
@@ -26,7 +24,6 @@ group "2 Storage" {
         properties {
             kind "service"
             tests "STO-03 STO-04 STO-05 STO-06"
-            open "D16"
         }
     }
 
@@ -34,7 +31,6 @@ group "2 Storage" {
         properties {
             kind "service"
             tests "STO-11 STO-15 STO-16 MCL-03 MCL-04 MCL-05"
-            open "D10 D16"
         }
     }
 
@@ -42,7 +38,6 @@ group "2 Storage" {
         properties {
             kind "service"
             tests "INO-02 INO-05 STO-18"
-            open "D16"
         }
     }
 
@@ -50,24 +45,14 @@ group "2 Storage" {
         properties {
             kind "service"
             tests "STO-08 STO-09 STO-10 STO-11 RFT-06"
-            open "D16"
         }
     }
 
-    listStore = component "List store" "Unrolled linked lists of MB-sized chunks holding an object's tags, relationship ends and hierarchy edges, so that one change rewrites only the chunk that holds it." "Rust" "Storage,Service,Rust" {
-        properties {
-            kind "service"
-            tests "STO-14 TAG-15"
-            open "D16"
-        }
-    }
-
-    kvStore = component "KV store" "An ordered key-value store with atomic batches and prefix scans, kept on the node's SSD. Besides `objectStore`, the only entry into the Rust engine: `localTagIndex` and `geoIndex` keep their tables here." "Rust" "Storage,Adapter,Rust" {
+    kvStore = component "KV store" "An ordered key-value store with atomic batches and prefix scans, kept on the node's SSD. Holds every object's tags, relationship ends and hierarchy edges, one entry each, so that one change rewrites one entry. Besides `objectStore`, the only entry into the Rust engine: `localTagIndex` and `geoIndex` keep their tables here." "Rust" "Storage,Adapter,Rust" {
         properties {
             kind "adapter"
             library "RocksDB (rocksdb crate)"
-            tests "STO-07"
-            open "D16"
+            tests "STO-07 STO-14 TAG-15"
         }
     }
 
@@ -75,30 +60,26 @@ group "2 Storage" {
         properties {
             kind "service"
             tests "STO-07 STO-18"
-            open "D16"
         }
     }
 
-    objectStore = component "Object store" "The node's storage as the upper groups see it: create, read and delete an object's header, content ranges and lists, apply a batch of changes atomically, list the objects held, recover after a crash. Variants: in memory (for early work and the simulator), and on disk, which binds to the Rust storage engine through FFM. Its API speaks ObjectIds, versions, byte ranges and batches, so LocalInode, DiskId and DiskAddress never reach Kotlin." "Kotlin" "Storage,Port,Variation point" {
+    objectStore = component "Object store" "The node's storage as the upper groups see it: create, read and delete an object's header, content ranges, tags, relationship ends and edges, apply a batch of changes atomically, list the objects held, recover after a crash. Variants: in memory (for early work and the simulator), and on disk, which binds to the Rust storage engine through FFM. Its API speaks ObjectIds, versions, byte ranges and batches, so LocalInode, DiskId and DiskAddress never reach Kotlin." "Kotlin" "Storage,Port,Variation point" {
         properties {
             kind "port"
             variants "memory, disk (the Rust engine, through FFM)"
             tests "STO-03 STO-08 STO-11 STO-17 MCL-02"
-            open "D16"
         }
     }
 
     objectStore -> wal "Logs each batch of changes in"
     objectStore -> inodeTable "Finds, allocates and frees object headers in"
     objectStore -> contentStore "Reads and writes large content through"
-    objectStore -> listStore "Reads and writes tags, relationship ends and edges through"
+    objectStore -> kvStore "Reads and writes tags, relationship ends and edges in"
     objectStore -> deferredWrites "Sends small writes to, and reads not yet applied bytes from"
     deferredWrites -> kvStore "Stages writes in"
     deferredWrites -> contentStore "Applies sorted batches to"
     contentStore -> allocator "Allocates and frees extents with"
     contentStore -> blockDevice "Reads and writes blocks on"
-    listStore -> allocator "Allocates list chunks with"
-    listStore -> blockDevice "Reads and writes list chunks on"
     inodeTable -> superblock "Finds the inode table through"
     inodeTable -> blockDevice "Reads and writes header slots on"
     wal -> superblock "Finds the ring through"

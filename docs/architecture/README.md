@@ -23,7 +23,6 @@ view, one per page.
 - [Groups](#groups)
 - [Decisions from the consultations](#decisions-from-the-consultations)
 - [Changes against tests.md and data-model.md](#changes-against-testsmd-and-data-modelmd)
-- [Open decisions](#open-decisions)
 - [Rendering](#rendering)
 
 ## Working on one component
@@ -69,9 +68,9 @@ every line that mentions a component.
 | dynamic | `D1` to `D7` | creating a file, two concurrent writes, a stale address, a node failure, a query pipeline, an adaptive migration, a tag change reaching a plugin |
 | deployment | `Deploy-Production`, `Deploy-Simulation`, `Deploy-TestCluster` | racks and sites; many nodes in one JVM (levels S and T); real processes on small disks (level M) |
 
-The node has 79 components in 16 groups. The client library has 2, the admin CLI 1 and the
+The node has 76 components in 16 groups. The client library has 2, the admin CLI 1 and the
 simulator 5. The node is Kotlin on the JVM, except the nine components of the storage engine
-below `objectStore`, which are a Rust library in the same process (D16, rule 8). Rust components
+below `objectStore`, which are a Rust library in the same process (rule 8). Rust components
 have a dashed border in the views and on the map.
 
 ## Rules
@@ -103,9 +102,9 @@ have a dashed border in the views and on the map.
    messages through `wire`, and any component may publish metrics to `telemetry`. Each protocol
    component owns its message types and registers them with `wire`.
 7. **Alternatives sit behind a port** (ARC-03) and carry the tag `Variation point` and a
-   `variants` property, such as `placementPolicy` (simple, adaptive) or `partitioning` (hash,
-   range, time buckets). The first variant listed is the reference implementation.
-8. **Rust only in the storage engine** (D16). The components of group 2 below `objectStore` are
+   `variants` property, such as `partitioning` (hash, range, time buckets) or `blockDevice`
+   (file, raw). The first variant listed is the reference implementation.
+8. **Rust only in the storage engine**. The components of group 2 below `objectStore` are
    a Rust library that the node calls through FFM; the rest of the node is Kotlin.
    - Kotlin enters the engine only through `objectStore` (its `disk` variant) and `kvStore`, and
      the engine never calls back into Kotlin.
@@ -127,11 +126,11 @@ From the bottom layer up:
 | # | group | what it is |
 |---|---|---|
 | 1 | Runtime | the seam between the logic and the world: clocks, timers, messages, transport, time sync, metrics |
-| 2 | Storage | one node's disk: superblocks, WAL, allocator, inode table, content, lists, RocksDB, deferred writes, and `objectStore` over them; all but `objectStore` are the Rust storage engine (D16) |
-| 3 | Algorithms | hash ring, CRDTs, sketches (Bloom, IBLT, count-min) |
+| 2 | Storage | one node's disk: superblocks, WAL, allocator, inode table, content, RocksDB (also tags, relationship ends and edges), deferred writes, and `objectStore` over them; all but `objectStore` are the Rust storage engine (D16) |
+| 3 | Algorithms | hash ring, CRDTs, sketches |
 | 4 | Cluster | membership by gossip, topology, ring ownership, cluster config |
-| 5 | Replication | one Raft group per object, consistency levels, two-phase commit, anti-entropy, change feed, jobs |
-| 6 | Placement | placement policy (simple and the adaptive placer of `FileBalancing`), access statistics, repair, migrations |
+| 5 | Replication | one Raft group per replica set, consistency levels, two-phase commit, anti-entropy, change feed, jobs |
+| 6 | Placement | the adaptive placer of `FileBalancing` (migrations can be turned off), access statistics, repair, migrations |
 | 7 | Indexes | global indexes over tag values: catalog, router, partitioning, leaf chunks, B-tree, the index SPI with vector and geo indexes, local tag index |
 | 8 | Index upkeep | chunk split and move, index replication, index builder, index advisor |
 | 9 | Objects | IDs, the replicated state of one object, the object service, the locator |
@@ -145,68 +144,29 @@ From the bottom layer up:
 
 ## Decisions from the consultations
 
-The structure of the model rests on these decisions. The line numbers point into the
-transcripts of the consultations.
+The structure of the model rests on these decisions.
 
 - **No master.** Every node runs the same process. An object is coordinated by the nodes that
-  hold its replicas, in a Raft group of its own; Ceph-like monitors were rejected (869–933).
-- **Every variant behind an interface**, one implemented first and the others kept in reserve
-  (4114–4126, 4483–4486). Each library in one module, checked by architecture tests (4913–4948).
+  hold its replicas, in the Raft group of their replica set (D11); Ceph-like monitors were rejected.
+- **Every variant behind an interface**, one implemented first and the others kept in reserve. Each library in one module, checked by architecture tests.
 - **Peers by gossip**, failure detection by local time of receipt, no TrueTime and no hybrid
-  logical clocks; time synchronisation behind an interface (2336–2371, 4442–4486).
-- **A grace period before repair**, and repair throttled (938–944, 5312–5318).
+  logical clocks; time synchronisation behind an interface.
+- **A grace period before repair**, and repair throttled.
 - **Storage on a raw block device**: two superblocks, a WAL ring buffer, inode remaps;
-  copy-on-write for large writes and RocksDB for small deferred writes, as in Ceph BlueStore
-  (1959–2105, 3874–3923).
+  copy-on-write for large writes and RocksDB for small deferred writes, as in Ceph BlueStore.
 - **Global indexes on a consistent hash ring that holds pointers to chunks**; data only in leaf
-  chunks; hot chunks split through a Raft learner; replicas converge as CRDTs (1004–1044,
-  2138–2147, 4039–4054, 5006–5007).
-- **Several consistency levels** per object and tag; strong reads from the Raft leader
-  (3825–3849, 4815–4840, 5012–5027).
-- **Adaptive, distributed placement** with rent-or-buy, as simulated in `FileBalancing`
-  (1310–1401, 1644–1646, 2252–2276).
+  chunks; hot chunks split through a Raft learner; replicas converge as CRDTs.
+- **Several consistency levels** per object and tag; strong reads from the Raft leader.
+- **Adaptive, distributed placement** with rent-or-buy, as simulated in `FileBalancing`.
 - **Plugins** for handlers, types, index kinds and functions, submitted by users; jobs run at
-  least once (2882–3043, 5043–5053). Since then: no built-in handlers, each handler is registered
+  least once. Since then: no built-in handlers, each handler is registered
   with a trigger, and idempotency is the plugin author's job (LIM-07).
 - **Separate clusters instead of namespaces**, with lazy allocation up to a cap and optional
-  preallocation (5209–5272).
-- **The SPARQL layer is a separate project**; GraphFS offers pipeline endpoints (3028–3042,
-  5058–5061).
-- **Build in parts, then join them around one use case end to end** (4972–4991).
+  preallocation.
+- **The SPARQL layer is a separate project**; GraphFS offers pipeline endpoints.
+- **Build in parts, then join them around one use case end to end**.
 - **Kotlin first**, compiled with C2 from the start; Rust was weighed for tail latency and set
-  aside for the start (4745–4770). D16 proposes Rust for the storage engine alone.
-
-## Changes against tests.md and data-model.md
-
-- **Node-local storage types.** `data-model.md` (rule 3) makes `LocalInode`, `DiskId` and
-  `DiskAddress` `internal` to "the storage module". With the storage engine in Rust (D16) they
-  are Rust types that never reach Kotlin: the API of `objectStore` speaks ObjectIds, versions,
-  byte ranges and batches, and a remap entry gives a `GlobalInode`. If D16 is decided for Kotlin
-  instead, storage is ten Kotlin modules and `internal` does not reach across them. The types
-  then live in a storage-only API module, stay marked `@NodeLocal`, and the architecture tests
-  check that no group other than Storage uses them.
-- **The storage tests run in Rust.** The level C tests of the engine (STO, MCL-03 to MCL-05) run
-  as `cargo test` (`engineTests`). Level S wraps the `memory` variant of `objectStore`
-  (`simStorage`), so it never runs the real engine: the engine's crash recovery is tested at
-  levels C and M only.
-- **WAL and RocksDB together.** `tests.md` (section 6) has both, and so does the model: `wal`
-  logs batches of changes, while `deferredWrites` stages small content writes in `kvStore`.
-- **"The Raft library"** in ARC-01 depends on D12 below.
-
-## Open decisions
-
-D1 to D10 are in [`tests.md`](../tests.md#open-decisions). D11 to D15 come from the transcripts,
-D16 from [comparing Kotlin and Rust](../kotlin-vs-rust.md). Each is named in the `open` property
-of the components it affects.
-
-| # | question | components | transcript |
-|---|---|---|---|
-| D11 | One Raft group per object, or one per set of replica nodes (fewer groups, but a migration then changes groups)? | `raftHost` | 925–933, 2087–2089 |
-| D12 | Our own sans-I/O Raft (deterministic in the simulator, sleeping groups, shared heartbeats), or a library such as MicroRaft behind a port? | `raftCore` | 3924–3930 |
-| D13 | Metadata on the same nodes as the content, or on other nodes? | `placementPolicy`, `chunking` | 1116–1137, 4397–4415 |
-| D14 | A layer of virtual nodes between the placer and the physical nodes? | `topology`, `placementPolicy` | 1986–2039 |
-| D15 | Where the time-bucket metadata of time series lives: in a GraphFS index, or in an external key-value store? | `partitioning` | 4350–4354, 5301–5309 |
-| D16 | The storage engine (group 2 below `objectStore`) in Rust, as the model now has it, or in Kotlin? Rust pays off only if someone on the team writes it comfortably ([`kotlin-vs-rust.md`](../kotlin-vs-rust.md#recommendation)). | the nine engine components, `objectStore`, `simStorage`, `engineTests` | 4745–4770 |
+  aside for the start.
 
 ## Rendering
 

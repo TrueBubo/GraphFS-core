@@ -27,13 +27,13 @@ INO-02 refer to [tests.md](tests.md).
 
 | what | underneath | types |
 |---|---|---|
-| an object's identity, its address in the cluster, its slot on a disk | `Long`, `"134:1"` | `ObjectId`, `GlobalInode`, `LocalInode` |
+| an object's identity, its address in the cluster, its slot on a disk | `UUID`, `"1.3.4:f81d…@1"`, `Long` | `ObjectId`, `GlobalInode`, `LocalInode` |
 | nodes, disks, racks, sites | `Int` | `NodeId`, `DiskId`, `RackId`, `SiteId` |
-| versions and counters | `Long` | `ContentVersion`, `MetadataVersion`, `EdgesVersion`, `RaftTerm`, `LogIndex`, `Generation`, `HeartbeatVersion`, `RingEpoch`, `ConfigVersion` |
+| versions and counters | `Long` | `ContentVersion`, `MetadataVersion`, `EdgesVersion`, `RaftTerm`, `LogIndex`, `Generation`, `HeartbeatVersion`, `RingEpoch`, `ConfigVersion`, `InodeSequence` |
 | times | `Long` | `WallTime`, `MonotonicTime`, `TagValue.Timestamp` |
 | sizes and positions | `Long` | `ByteSize`, `ContentOffset`, `DiskAddress`, `ChunkIndex` |
 | names | `String` | `Name`, `Path`, `TagKey`, `RelationType`, `Iri`, `LanguageTag`, `UserId` |
-| identifiers of requests and parts | `UUID` | `ClusterId`, `RequestId`, `JobId`, `StreamId`, `EventId`, `TagId`, `RelationshipId` |
+| identifiers of requests and parts | `UUID` | `ClusterId`, `RaftGroupId`, `RequestId`, `JobId`, `StreamId`, `EventId`, `TagId`, `RelationshipId` |
 | positions on the hash ring | `Long` | `KeyHash`, `RingToken` |
 | links between objects | | `HierarchyEdge`, `Relationship` |
 
@@ -55,7 +55,7 @@ INO-02 refer to [tests.md](tests.md).
    interfaces. A node-local type that one module owns is also `internal` to that module
    (`LocalInode`, `DiskId`, `DiskAddress`), so no other module can even name it.
 4. **A value that exists is valid.** Constructors check their input: a `Name` has no slash, a
-   `NodeId` fits in 24 bits, `k` is at least 1. Code that receives one does not check again.
+   `NodeId` is not negative, `k` is at least 1. Code that receives one does not check again.
 5. **Arithmetic only where it means something.** An offset plus a size is an offset, and two
    offsets differ by a size. Two versions cannot be added, and nothing can be added to an ID.
 
@@ -84,35 +84,24 @@ An object is anything with its own replicas: a file, a directory, an entity (suc
 or a person), a chunk of a huge file, or a chunk of an index. Each object has three kinds of
 number, and mixing them up is the bug this whole document is about:
 
-- **`ObjectId`** is *which* object it is. It is given once and never changes, also not when the
-  object migrates. Tags, relationships, permissions and the placer refer to objects by it.
-- **`GlobalInode`** is *where* the object is now: the nodes holding its replicas, plus its
-  `ObjectId`. This is what nodes send each other. It goes stale when the object migrates or is
+- **`ObjectId`** is *which* object it is: a UUID given when the object is created. It never
+  changes, also not when the object migrates. Tags, relationships, permissions and the placer refer to objects by it.
+- **`GlobalInode`** is *where* the object is now: the nodes holding its replicas, its
+  `ObjectId`, and a sequence number that grows with every change of the replicas. This is what
+  nodes send each other. It goes stale when the object migrates or is
   repaired, and a stale one is redirected (INO-02).
 - **`LocalInode`** is where one node keeps the object's header: a slot of the inode table on its
   disk. It means nothing on any other node.
 
 ```kotlin
 /**
- * The identity of an object. Given once by the node that creates the object, never changed and
- * never reused. The top 24 bits are the creator's [NodeId] and the low 40 bits its counter, so
- * nodes give out IDs without asking each other (INO-07).
+ * The identity of an object: a random UUID given by the node that creates the object, never
+ * changed and never reused. Nodes give out IDs without asking each other (INO-07).
  */
 @JvmInline
-value class ObjectId(val value: Long) : ClusterWide {
-    val creator: NodeId get() = NodeId((value ushr SERIAL_BITS).toInt())
-    val serial: Long get() = value and SERIAL_MASK
-
-    override fun toString() = "${creator.value}#$serial"
-
+value class ObjectId(val value: UUID) : ClusterWide {
     companion object {
-        const val SERIAL_BITS = 40
-        const val SERIAL_MASK = (1L shl SERIAL_BITS) - 1
-
-        fun of(creator: NodeId, serial: Long): ObjectId {
-            require(serial in 0..SERIAL_MASK) { "serial out of range: $serial" }
-            return ObjectId((creator.value.toLong() shl SERIAL_BITS) or serial)
-        }
+        fun random() = ObjectId(UUID.randomUUID())
     }
 }
 
@@ -134,13 +123,39 @@ data class ReplicaSet(val nodes: List<NodeId>) : ClusterWide {
 }
 
 /**
+ * Counts the changes of an object's replica set: 1 at creation, and one more with every migration
+ * and repair. Of two GlobalInodes of the same object, the one with the higher sequence is newer,
+ * so a lookup only follows a remap to a higher sequence and remap chains never form a cycle
+ * (INO-03). The inode index and the location caches keep only the highest they have seen.
+ */
+@JvmInline
+value class InodeSequence(val value: Long) : Comparable<InodeSequence>, ClusterWide {
+    init {
+        require(value >= 1) { "an inode sequence starts at 1, not $value" }
+    }
+
+    fun next() = InodeSequence(value + 1)
+    override fun compareTo(other: InodeSequence) = value.compareTo(other.value)
+
+    companion object {
+        val FIRST = InodeSequence(1)
+    }
+}
+
+/**
  * Where an object is now. Two GlobalInodes of the same object differ after a migration, so do not use
  * them as map keys or to tell whether two references mean the same object: use [id].
  */
-data class GlobalInode(val holders: ReplicaSet, val id: ObjectId) : ClusterWide {
+data class GlobalInode(val holders: ReplicaSet, val id: ObjectId, val sequence: InodeSequence) : ClusterWide {
     fun sameObject(other: GlobalInode) = id == other.id
 
-    override fun toString() = "$holders:$id"
+    /** Whether this is a later address of the same object than [other]. */
+    fun isNewerThan(other: GlobalInode): Boolean {
+        require(sameObject(other)) { "different objects: $id and ${other.id}" }
+        return sequence > other.sequence
+    }
+
+    override fun toString() = "$holders:$id@${sequence.value}"
 }
 
 /**
@@ -172,7 +187,17 @@ internal interface InodeTables {
     fun movedTo(id: ObjectId): GlobalInode?
 }
 
-/** Where a node last heard that objects are. Redirects update it (INO-03). */
+/**
+ * Where every object in the cluster is now: a global index keyed by [ObjectId]. An entry is added
+ * when the object is created, and the placers update it on every migration and repair. An update
+ * with a lower [InodeSequence] than the entry's is ignored. A lookup falls back to it when the
+ * trail of remap entries is lost (INO-05).
+ */
+interface InodeIndex {
+    fun current(id: ObjectId): GlobalInode?
+}
+
+/** Where a node last heard that objects are. Redirects update it, but never to a lower sequence (INO-03). */
 interface LocationCache {
     fun lastKnown(id: ObjectId): GlobalInode?
     fun learn(address: GlobalInode)
@@ -183,11 +208,12 @@ An example of one file's life:
 
 | step | `ObjectId` | `GlobalInode` | `LocalInode` |
 |---|---|---|---|
-| node 7 creates a file with replicas on nodes 1, 3, 4 | `7#12` | `1.3.4:7#12` | node 1: slot 40; node 3: slot 5; node 4: slot 91 |
-| node 4 dies; repair copies the file to node 6 | `7#12` | `1.3.6:7#12` | node 6: slot 17; slot 91 on node 4 is free when it returns |
-| the placer migrates the replica from node 1 to node 2 | `7#12` | `2.3.6:7#12` | node 2: slot 8; node 1 remembers `7#12 → 2.3.6:7#12` |
+| node 7 creates a file with replicas on nodes 1, 3, 4 | `f81d…` | `1.3.4:f81d…@1` | node 1: slot 40; node 3: slot 5; node 4: slot 91 |
+| node 4 dies; repair copies the file to node 6 | `f81d…` | `1.3.6:f81d…@2` | node 6: slot 17; slot 91 on node 4 is invalid when it returns, and freed |
+| the placer migrates the replica from node 1 to node 2 | `f81d…` | `2.3.6:f81d…@3` | node 2: slot 8; node 1 remembers `f81d… → 2.3.6:f81d…@3` |
 
-Every tag, relationship and permission that refers to the file holds `7#12` all along. None of
+The inode index follows each step: `f81d…` maps to `1.3.4@1`, then `1.3.6@2`, then `2.3.6@3`. Every
+tag, relationship and permission that refers to the file holds `f81d…` all along. None of
 them is rewritten by the repair or the migration.
 
 ## 2. Cluster and nodes
@@ -197,15 +223,11 @@ them is rewritten by the repair or the migration.
 @JvmInline
 value class ClusterId(val value: UUID) : ClusterWide
 
-/** A node (server). It fits in 24 bits because [ObjectId] keeps the creating node in 24 bits. */
+/** A node (server). */
 @JvmInline
 value class NodeId(val value: Int) : ClusterWide {
     init {
-        require(value in 0..MAX) { "node id out of range: $value" }
-    }
-
-    companion object {
-        const val MAX = (1 shl 24) - 1
+        require(value >= 0) { "node id out of range: $value" }
     }
 }
 
@@ -243,8 +265,9 @@ data class Heartbeat(val generation: Generation, val version: HeartbeatVersion) 
 ## 3. Versions, Raft and consistency
 
 An object has three versions, because its content, metadata and edges change independently and
-at different consistency levels (RFT-05). A Raft group belongs to one object, so it is identified
-by the object's `ObjectId`.
+at different consistency levels (RFT-05). A Raft group belongs to one replica set and serves every
+object that set holds, so it has an ID of its own, kept when a dead member is replaced. A migration
+of one object moves it to the group of its new replica set.
 
 ```kotlin
 @JvmInline
@@ -278,10 +301,14 @@ value class LogIndex(val value: Long) : Comparable<LogIndex>, ClusterWide {
     override fun compareTo(other: LogIndex) = value.compareTo(other.value)
 }
 
+/** A Raft group: the nodes of one replica set and every object they hold together. */
+@JvmInline
+value class RaftGroupId(val value: UUID) : ClusterWide
+
 /** An entry of a Raft log. */
 data class LogPosition(val term: RaftTerm, val index: LogIndex) : ClusterWide
 
-/** How many replicas acknowledge a write (CON). */
+/** How many replicas acknowledge a write (CON). A file is ALL or QUORUM; only tags can be EVENTUAL (CON-07). */
 enum class ConsistencyLevel : ClusterWide { ALL, QUORUM, EVENTUAL }
 
 /** How many replicas each object keeps. */
@@ -446,7 +473,8 @@ value class LanguageTag(val value: String) : ClusterWide
 @JvmInline
 value class TagKey(val value: String) : ClusterWide {
     init {
-        require(value.isNotEmpty() && value == value.trim()) { "invalid tag key: '$value'" }
+        // Kept exactly as given, never trimmed or normalised (TAG-11).
+        require(value.isNotEmpty()) { "a tag key cannot be empty" }
     }
 }
 
@@ -547,8 +575,9 @@ hash is never stored as a token: the owner of a hash is the node with the first 
 after it.
 
 ```kotlin
-/** One global index: the values of one tag key of one type (TAG-07). */
-data class IndexId(val key: TagKey, val type: ValueType) : ClusterWide
+/** One global index: the values of one tag key, of every type, compared as BSON values (TAG-07, TAG-08). */
+@JvmInline
+value class IndexId(val key: TagKey) : ClusterWide
 
 enum class Partitioning : ClusterWide { HASH, RANGE, TIME_BUCKETS }
 
@@ -602,7 +631,8 @@ sealed interface Principal : ClusterWide {
     data class Group(val id: GroupId) : Principal
 }
 
-enum class Role : ClusterWide { READER, WRITER, INDEX_CREATOR, SCRIPT_RUNNER }
+/** Only queries of users with [PLACEMENT] count towards placement (PLC-17). */
+enum class Role : ClusterWide { READER, WRITER, INDEX_CREATOR, PLACEMENT, PLUGIN_SUBMITTER }
 
 enum class Operation : ClusterWide { CREATE, READ, UPDATE, DELETE }
 
@@ -625,8 +655,8 @@ value class ConfigVersion(val value: Long) : Comparable<ConfigVersion>, ClusterW
 
 - **The inode suffix becomes a permanent `ObjectId`.** In the consultations, the suffix was
   unique only within its set of nodes and changed with a migration, and tags held local IDs that had
-  to be translated on every migration. Here the suffix is unique in the whole cluster and never
-  changes, so tags, relationships and permissions hold it directly. A migration rewrites nothing
+  to be translated on every migration. Here every object gets a UUID when it is created, which
+  never changes, so tags, relationships and permissions hold it directly. A migration rewrites nothing
   outside the migrated object (INO-06 has nothing left to translate), and provenance gets a
   permanent identifier (INO-09). `LocalInode` stays only as the slot on the disk.
 - **Names live on hierarchy edges.** The last consultation stored the last component of the name
@@ -637,8 +667,6 @@ value class ConfigVersion(val value: Long) : Comparable<ConfigVersion>, ClusterW
   `location` free for users, for example for coordinates, which was the clash in TAG-07.
 - **Objects link only through relationships.** Tag values hold data, never `ObjectId`s, so there
   is no second, one-way kind of link to keep consistent.
-- **Proposals for two open decisions** in [tests.md](tests.md):
-  - **D1:** an inode whose remap entry is gone is looked up by its `ObjectId` in a replica-set
-    index. That is a hash index on the ring, updated on migrations. Eventual consistency is
-    enough, because a stale entry leads to a redirect.
-  - **D4:** tag keys with spaces around them are rejected (`TagKey`).
+- **The inode index.** An inode whose remap entry is gone is looked up by its `ObjectId` in the
+  inode index (`InodeIndex`), which the placers update on every migration and repair (INO-05).
+

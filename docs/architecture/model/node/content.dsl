@@ -14,7 +14,6 @@ group "10 Content and metadata" {
         properties {
             kind "service"
             tests "STO-12 STO-13"
-            open "D13"
         }
     }
 
@@ -22,7 +21,6 @@ group "10 Content and metadata" {
         properties {
             kind "service"
             tests "TAG-01 TAG-04 TAG-05 TAG-06 TAG-07 TAG-08 TAG-10 TAG-11 TAG-12 CON-08"
-            open "D4"
         }
     }
 

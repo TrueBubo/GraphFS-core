@@ -1,13 +1,12 @@
-// Group 5, Replication: how the replicas of one object agree. Each object has its own Raft group
-// made of the nodes that hold it; the rest of the cluster is not involved.
+// Group 5, Replication: how the replicas of one object agree. All objects with the same replica
+// set share one Raft group made of those nodes; the rest of the cluster is not involved.
 
 group "5 Replication" {
 
-    raftCore = component "Raft core" "One Raft group as a pure state machine: elections, log replication, learners, joint-consensus membership changes, and a leader lease bounded by the clock drift factor. Defines the StateMachine port that a group's payload implements." "Kotlin" "Replication,State machine" {
+    raftCore = component "Raft core" "One Raft group: elections, log replication, learners, joint-consensus membership changes, and a leader lease bounded by the clock drift factor, done by a Raft library behind this port. The library takes its clock, timers, transport and randomness from the node, so that the simulator can replay its runs. Defines the StateMachine port that a group's payload implements." "Kotlin" "Replication,State machine" {
         properties {
             kind "state-machine"
             tests "RFT-02 RFT-03 RFT-04 RFT-09 RFT-10 CON-01"
-            open "D12"
         }
     }
 
@@ -18,31 +17,29 @@ group "5 Replication" {
         }
     }
 
-    raftHost = component "Raft host" "Runs this node's Raft groups, one per object and keyed by its ObjectId: creates and drops groups, puts idle groups to sleep, sends one heartbeat per pair of nodes for all their groups, batches proposals, and drops retried requests by RequestId." "Kotlin" "Replication,State machine" {
+    raftHost = component "Raft host" "Runs this node's Raft groups, one per replica set and keyed by a RaftGroupId; a group serves every object its nodes hold. Creates a group for a new replica set, drops one with no objects left, merges two that end up with the same nodes, puts idle groups to sleep, sends one heartbeat per pair of nodes for all their groups, batches proposals, and drops retried requests by RequestId." "Kotlin" "Replication,State machine" {
         properties {
             kind "state-machine"
-            tests "RFT-03 RFT-12 RFT-13 LIM-01 LIM-02 LIM-04"
-            open "D11"
+            tests "RFT-03 RFT-12 RFT-13 RFT-15 LIM-01 LIM-02 LIM-04"
         }
     }
 
-    consistency = component "Consistency" "Carries a write or read at the level of its object or tag: ALL and QUORUM through the object's Raft group, EVENTUAL applied locally and sent to the other replicas, merged as CRDTs. Caches each group's leader and follows redirects to it. Variants: one policy per level." "Kotlin" "Replication,Service,Variation point" {
+    consistency = component "Consistency" "Carries a write or read at the level of its object or tag: ALL and QUORUM through the Raft group of the object's replica set, EVENTUAL applied locally and sent to the other replicas, merged as CRDTs. Caches each group's leader and follows redirects to it. Variants: one policy per level." "Kotlin" "Replication,Service,Variation point" {
         properties {
             kind "service"
             variants "all, quorum, eventual"
             tests "CON-01 CON-02 CON-03 CON-04 CON-05 CON-06 CON-07 CON-10 RFT-14"
-            open "D2"
         }
     }
 
-    twoPhaseCommit = component "Two-phase commit" "Makes one operation on several objects atomic (renaming a subtree into another directory, linking two files): the participants' prepare records and the coordinator's decision are committed in their groups, so the next leader finishes the work of a crashed coordinator." "Kotlin" "Replication,State machine" {
+    twoPhaseCommit = component "Two-phase commit" "Makes one operation on several objects atomic (renaming a subtree into another directory, linking two files): the participants' prepare records and the coordinator's decision are committed in their groups, so the next leader finishes the work of a crashed coordinator. Objects that share a group commit in one entry instead." "Kotlin" "Replication,State machine" {
         properties {
             kind "state-machine"
             tests "RFT-08 NSP-07 NSP-16"
         }
     }
 
-    antiEntropy = component "Anti-entropy" "Finds and repairs differences between replicas that the normal path missed: set reconciliation with an invertible Bloom lookup table, a full sync when the difference is too large, and a periodic scrub of checksums." "Kotlin" "Replication,State machine" {
+    antiEntropy = component "Anti-entropy" "Finds and repairs differences between replicas that the normal path missed: each replica resends the CRDT entries the others have not acknowledged, and a periodic scrub of checksums." "Kotlin" "Replication,State machine" {
         properties {
             kind "state-machine"
             tests "IDX-07 IDX-09"
@@ -59,7 +56,7 @@ group "5 Replication" {
     jobRunner = component "Job runner" "Runs a job on the leader of the group of the object it works on, commits its checkpoints in that group, and resumes it on the next leader. A job runs at least once; making it idempotent is its author's job (LIM-07)." "Kotlin" "Replication,Service" {
         properties {
             kind "service"
-            tests "PLG-04 NSP-15"
+            tests "PLG-04"
         }
     }
 

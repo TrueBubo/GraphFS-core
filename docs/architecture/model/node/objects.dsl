@@ -3,7 +3,7 @@
 
 group "9 Objects" {
 
-    idAllocator = component "ID allocator" "Gives out ObjectIds: this node's NodeId and the next value of a counter kept in the superblock, reserved in blocks so that a crash never repeats one." "Kotlin" "Objects,Service" {
+    idAllocator = component "ID allocator" "Gives out ObjectIds: a random UUID for each new object, so nodes never ask each other." "Kotlin" "Objects,Service" {
         properties {
             kind "service"
             tests "INO-07"
@@ -17,18 +17,17 @@ group "9 Objects" {
         }
     }
 
-    objectService = component "Object service" "Creates, reads and deletes objects: picks replicas through the placement policy, starts the object's group, and sends commands to it at the object's consistency level." "Kotlin" "Objects,Service" {
+    objectService = component "Object service" "Creates, reads and deletes objects: picks replicas through the adaptive placer, adds the object to the group of its replica set (starting one if there is none), and sends commands to it at the object's consistency level." "Kotlin" "Objects,Service" {
         properties {
             kind "service"
             tests "PLC-01 PLC-06 TAG-12 CON-06 CON-07 CON-10"
         }
     }
 
-    locator = component "Locator" "Finds where an object is now: the last known GlobalInode, redirects from the nodes it left (shortening chains and detecting cycles), and the replica-set index when the trail is lost." "Kotlin" "Objects,Service" {
+    locator = component "Locator" "Finds where an object is now: the last known GlobalInode, redirects from the nodes it left (shortening chains, and following a remap only to a higher inode sequence), and the inode index when the trail is lost." "Kotlin" "Objects,Service" {
         properties {
             kind "service"
-            tests "INO-01 INO-02 INO-03 INO-04 INO-05 INO-08 CON-02"
-            open "D1"
+            tests "INO-01 INO-02 INO-03 INO-04 INO-05 CON-02"
         }
     }
 

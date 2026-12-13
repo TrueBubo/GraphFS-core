@@ -12,7 +12,7 @@ group "12 Security" {
     authz = component "Authorization" "Decides whether a user may do an operation: roles (reader, writer, index creator, script runner) and create, read, update and delete rights on directories, files and metadata, scoped to a root object and its descendants, given directly or through groups." "Kotlin" "Security,Service" {
         properties {
             kind "service"
-            tests "SEC-01 SEC-02 SEC-03 SEC-04 SEC-06 SEC-07 SEC-08 SEC-10 NSP-18"
+            tests "SEC-01 SEC-02 SEC-03 SEC-04 SEC-06 SEC-07 SEC-08 SEC-10"
         }
     }
 

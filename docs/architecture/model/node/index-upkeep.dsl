@@ -3,17 +3,17 @@
 
 group "8 Index upkeep" {
 
-    chunkSplitMove = component "Chunk split and move" "Splits a hot chunk (a new node joins as a learner, catches up and takes half of the range), and migrates a chunk while new writes wait in its parent's buffer." "Kotlin" "Index upkeep,State machine" {
+    chunkSplitMove = component "Chunk split and move" "Splits a hot chunk (a new node joins as a learner, catches up and takes half of the range), and keeps copying to the new node faster than the chunk accepts new writes, throttling the writes when it would not." "Kotlin" "Index upkeep,State machine" {
         properties {
             kind "state-machine"
             tests "IDX-05 IDX-06 IDX-17"
         }
     }
 
-    indexReplication = component "Index replication" "Keeps the replicas of a chunk equal at the eventual level: adds and removes travel as CRDT operations, and anti-entropy finds the ones that were missed." "Kotlin" "Index upkeep,State machine" {
+    indexReplication = component "Index replication" "Keeps the replicas of a chunk equal at the eventual level: adds and removes travel as CRDT operations, and each replica resends the entries the others have not acknowledged." "Kotlin" "Index upkeep,State machine" {
         properties {
             kind "state-machine"
-            tests "IDX-07 IDX-08 I6"
+            tests "IDX-07 IDX-08 IDX-09 I6"
         }
     }
 
@@ -24,11 +24,10 @@ group "8 Index upkeep" {
         }
     }
 
-    indexAdvisor = component "Index advisor" "Watches access statistics: creates an index for a tag that queries keep scanning, if there is space, or recommends it to the operator, and drops automatic indexes that are no longer used." "Kotlin" "Index upkeep,Service" {
+    indexAdvisor = component "Index advisor" "Watches access statistics: creates a base B-tree index for a tag that queries keep scanning, if there is space, and drops automatic indexes that are no longer used." "Kotlin" "Index upkeep,Service" {
         properties {
             kind "service"
             tests "IDX-11 IDX-12"
-            open "D9"
         }
     }
 

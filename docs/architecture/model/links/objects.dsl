@@ -1,9 +1,8 @@
 // From group 9, Objects.
 
-idAllocator -> objectStore "Reserves blocks of the ObjectId counter in"
 objectStateMachine -> raftCore "Implements the StateMachine port of"
-objectService -> placementPolicy "Gets replica targets from"
-objectService -> raftHost "Starts and stops object groups in"
+objectService -> adaptivePlacer "Gets replica targets from"
+objectService -> raftHost "Adds objects to and removes them from the groups of their replica sets in"
 objectService -> consistency "Sends commands at the object's level through"
 locator -> objectStore "Reads remap entries from"
-locator -> indexRouter "Looks up the replica-set index through"
+locator -> indexRouter "Looks up the inode index through"

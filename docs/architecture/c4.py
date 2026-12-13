@@ -19,7 +19,7 @@ KINDS = {"pure", "state-machine", "port", "adapter", "service", "root"}
 MAX_DEPENDENCIES = 5
 FAN_OUT_EXEMPT = {"apiServer", "nodeAssembly"}  # they route or wire everything (rule 2)
 OPEN_DECISIONS = {f"D{i}" for i in range(1, 17)}
-# Rule 8: Kotlin enters the Rust storage engine only through these two components (D16).
+# Rule 8: Kotlin enters the Rust storage engine only through these two components.
 RUST_ENTRIES = {"objectStore", "kvStore"}
 
 
@@ -215,7 +215,7 @@ def brief(name):
             print(f"| {test} | global invariant, see docs/tests.md | | |")
 
     if props.get("open"):
-        print(f"\n## Open decisions\n\n{props['open']}: see README.md and docs/tests.md#open-decisions")
+        print(f"\n## Open decisions\n\n{props['open']}: see docs/tests.md#open-decisions")
     return 0
 
 

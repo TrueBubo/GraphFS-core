@@ -4,7 +4,7 @@
 
 graphfs = softwareSystem "GraphFS" "A distributed graph file system: files, directories, tags and relationships in one graph, spread over peer nodes." {
 
-    node = container "GraphFS node" "One server's process. Every node runs the same code and there is no master: each object is coordinated by the nodes that hold its replicas. The storage engine is a Rust library inside the process (D16)." "Kotlin, JVM; Rust storage engine" {
+    node = container "GraphFS node" "One server's process. Every node runs the same code and there is no master: each object is coordinated by the nodes that hold its replicas. The storage engine is a Rust library inside the process." "Kotlin, JVM; Rust storage engine" {
         !include node/runtime.dsl
         !include node/storage.dsl
         !include node/algorithms.dsl
@@ -23,9 +23,9 @@ graphfs = softwareSystem "GraphFS" "A distributed graph file system: files, dire
         !include node/api.dsl
     }
 
-    dataDisk = container "Data disk" "A raw block device: two superblocks, the WAL ring buffer, the inode table and remaps, object content, tag and relationship lists, index chunks (docs/disk-layout.typ)." "Raw block device" "Database"
+    dataDisk = container "Data disk" "A raw block device: two superblocks, the WAL ring buffer, the inode table and remaps, object content, index chunks (docs/disk-layout.typ)." "Raw block device" "Database"
 
-    metadataStore = container "Metadata store" "Files on the node's SSD: deferred small writes and local tag indexes (RocksDB), B-tree pages of index chunks (LMDB), vector index graphs (JVector)." "RocksDB, LMDB, JVector files" "Database"
+    metadataStore = container "Metadata store" "Files on the node's SSD: tags, relationship ends, hierarchy edges, deferred small writes and local tag indexes (RocksDB), B-tree pages of index chunks (LMDB), vector index graphs (JVector)." "RocksDB, LMDB, JVector files" "Database"
 
     clientLibrary = container "Client library" "Runs inside client applications and talks to any node." "Kotlin library" {
         !include client.dsl

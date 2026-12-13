@@ -1,42 +1,27 @@
 // Group 6, Placement: where replicas live, and copying them there. The adaptive placer is the
-// algorithm of FileBalancing (FileBalancing/README.md), run by each node on its own objects.
+// algorithm of FileBalancing (FileBalancing/README.md), run by each node on its own objects. It
+// is the only placer: the baseline that never migrates is the same placer with migrations off.
 
 group "6 Placement" {
 
-    placementPolicy = component "Placement policy" "Decides where replicas go: k targets for a new object, spread over racks and sites and near a given object if asked, and migrations that lower the traversal cost while every node stays within (1 + slack) of its share. Variants: simple, adaptive." "Kotlin" "Placement,Port,Variation point" {
-        properties {
-            kind "port"
-            variants "simple, adaptive"
-            tests "PLC-01 PLC-02 PLC-07 PLC-08 PLC-12 PLC-13"
-            open "D13 D14"
-        }
-    }
-
-    simplePlacer = component "Simple placer" "Puts each new replica on the less loaded of two random nodes, keeping failure domains apart, and never migrates anything. The reference variant." "Kotlin" "Placement,Pure" {
-        properties {
-            kind "pure"
-            tests "PLC-01 PLC-02 PLC-09 PLC-13"
-        }
-    }
-
-    adaptivePlacer = component "Adaptive placer" "The distributed placer of FileBalancing: decayed pair weights in a count-min sketch, rent-or-buy debts, the distance rows of requesters, and relocate and swap migrations within each node's cap. Pulls the pair weights of an object's other replicas before it decides." "Kotlin" "Placement,State machine" {
+    adaptivePlacer = component "Adaptive placer" "Decides where replicas go, on physical nodes, with the distributed placer of FileBalancing. A new object or a repair gets k targets, each the less loaded of two random nodes, spread over racks and sites, near a given object if asked, with the object's metadata on the same nodes as its content. Then it migrates replicas by decayed pair weights in a count-min sketch, rent-or-buy debts and the distance rows of requesters, pulling the pair weights of an object's other replicas first and keeping every node within (1 + slack) of its share. Migrations can be turned off in the cluster config, for the baseline and for tests of other groups." "Kotlin" "Placement,State machine" {
         properties {
             kind "state-machine"
-            tests "PLC-10 PLC-11 PLC-12 PLC-14 PLC-16 PLC-17 PLC-18 PLC-19 PLC-20"
+            tests "PLC-01 PLC-02 PLC-07 PLC-08 PLC-09 PLC-10 PLC-11 PLC-12 PLC-13 PLC-14 PLC-16 PLC-17 PLC-19 PLC-20 PLC-21"
         }
     }
 
-    accessStats = component "Access statistics" "Records traversals between objects and queries per index and tag key, with decay, for the placer, the index advisor and monitoring." "Kotlin" "Placement,Service" {
+    accessStats = component "Access statistics" "Records traversals between objects and queries per index and tag key, with decay, for the placer, the index advisor and monitoring. Only queries of users with the placement role count towards placement." "Kotlin" "Placement,Service" {
         properties {
             kind "service"
-            tests "QRY-11 IDX-11 PLC-16"
+            tests "QRY-11 IDX-11 PLC-16 PLC-17"
         }
     }
 
-    repair = component "Repair" "Watches the replicas of the objects whose groups this node leads: a holder dead past the grace period, or fewer than minReplicas at once, gets a replacement, fewest live replicas first and at most repairRate copies at a time. Trims surplus replicas lazily." "Kotlin" "Placement,State machine" {
+    repair = component "Repair" "Watches the replicas of the objects whose groups this node leads: a holder dead past the grace period gets a replacement, fewest live replicas first and at most repairRate copies at a time. A node that returns treats each replica it holds as invalid until that object's leader pings it, and frees the replicas no leader claims." "Kotlin" "Placement,State machine" {
         properties {
             kind "state-machine"
-            tests "PLC-03 PLC-04 PLC-05 PLC-06 PLC-15 MEM-06 MEM-11 MEM-12 CFG-05"
+            tests "PLC-03 PLC-04 PLC-06 PLC-15 MEM-06 MEM-11 MEM-12 CFG-05"
         }
     }
 
@@ -47,18 +32,16 @@ group "6 Placement" {
         }
     }
 
-    mover = component "Mover" "Adds or migrates a replica: adds the target to the object's group as a learner, copies the content, switches the group's membership, and leaves a remap entry on the node it left." "Kotlin" "Placement,State machine" {
+    mover = component "Mover" "Adds or migrates replicas. Repair replaces a dead member of a whole group: adds the target as a learner, copies the content of the group's objects, and switches the group's membership. A migration of one object copies its content to its new nodes and hands it over from the old group to the group of its new replica set by two-phase commit. Leaves a remap entry on each node an object left; the inode index follows through the change feed." "Kotlin" "Placement,State machine" {
         properties {
             kind "state-machine"
-            tests "INO-02 PLC-10 PLC-15 RFT-09 MEM-15"
+            tests "INO-02 PLC-10 PLC-15 RFT-09 RFT-15 MEM-15"
         }
     }
 
-    simplePlacer -> placementPolicy "Implements"
-    adaptivePlacer -> placementPolicy "Implements"
     adaptivePlacer -> accessStats "Reads traversal pairs from"
     adaptivePlacer -> mover "Asks for migrations worth their copy cost from"
-    repair -> placementPolicy "Asks for a replacement target from"
-    repair -> mover "Starts repair copies and trims through"
+    repair -> adaptivePlacer "Asks for a replacement target from"
+    repair -> mover "Starts repair copies through"
     mover -> bulkTransfer "Copies content with"
 }

@@ -1,26 +1,25 @@
-// Group 7, Indexes: global indexes over tag values, one per tag key and value type. The hash ring
+// Group 7, Indexes: global indexes over tag values, one per tag key. The hash ring
 // holds pointers to index chunks; the data is only in leaf chunks, which are objects with
-// replicas and groups of their own.
+// replicas of their own.
 
 group "7 Indexes" {
 
-    indexCatalog = component "Index catalog" "Which global indexes exist, one per tag key and value type, with their kind (B-tree, or an index kind behind the index SPI: vector, R-tree, or one a plugin adds), partitioning and level; kept as replicated cluster state." "Kotlin" "Indexes,Service" {
+    indexCatalog = component "Index catalog" "Which global indexes exist, one per tag key (values of every type, compared as BSON values), with their kind (B-tree, or an index kind behind the index SPI: vector, R-tree, or one a plugin adds), partitioning and level; kept as replicated cluster state." "Kotlin" "Indexes,Service" {
         properties {
             kind "service"
             tests "IDX-11 IDX-12 TAG-07 SEC-07"
         }
     }
 
-    partitioning = component "Partitioning" "Maps an index key to a partition: by hash, by range, or by time bucket plus a hash prefix, so that ordered writes spread over many nodes. Variants: hash, range, time buckets." "Kotlin" "Indexes,Pure,Variation point" {
+    partitioning = component "Partitioning" "Maps an index key to a partition: by hash, by range, or by time bucket plus a hash prefix, so that ordered writes spread over many nodes. The time buckets come from the time-bucket store, read by the index router. Variants: hash, range, time buckets." "Kotlin" "Indexes,Pure,Variation point" {
         properties {
             kind "pure"
             variants "hash, range, time-buckets"
             tests "IDX-02 IDX-03 IDX-04"
-            open "D15"
         }
     }
 
-    indexRouter = component "Index router" "The global index API: lookup, range, insert, delete. Finds the chunks of an index through its partitioning and the pointers on the hash ring, and sends each request only to their owners. Feeds committed tag changes into the indexes." "Kotlin" "Indexes,Service" {
+    indexRouter = component "Index router" "The global index API: lookup, range, insert, delete. Finds the chunks of an index through its partitioning and the pointers on the hash ring, and sends each request only to their owners. Feeds committed tag changes into the indexes, and new objects and replica set changes into the inode index (ObjectId to GlobalInode)." "Kotlin" "Indexes,Service" {
         properties {
             kind "service"
             tests "IDX-01 IDX-02 IDX-03 IDX-04 IDX-17 I6"
@@ -30,7 +29,7 @@ group "7 Indexes" {
     indexChunk = component "Index chunk" "One replicated leaf chunk of a global index, of any kind: entries keyed by (value, ObjectId, TagId) in value-type order, a Bloom filter and statistics. Unique values are claimed through the chunk's Raft group." "Kotlin" "Indexes,Service" {
         properties {
             kind "service"
-            tests "IDX-10 IDX-16 TAG-04 TAG-05 TAG-06 TAG-08"
+            tests "IDX-16 TAG-04 TAG-05 TAG-06 TAG-08"
         }
     }
 
@@ -46,7 +45,7 @@ group "7 Indexes" {
         properties {
             kind "port"
             variants "vector, geo, plugin"
-            tests "IDX-14 IDX-15"
+            tests "IDX-15"
         }
     }
 
@@ -54,7 +53,7 @@ group "7 Indexes" {
         properties {
             kind "adapter"
             library "JVector"
-            tests "IDX-14 QRY-10"
+            tests "QRY-10"
         }
     }
 

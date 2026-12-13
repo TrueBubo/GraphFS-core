@@ -13,20 +13,18 @@ group "11 Namespace" {
     namespaceOps = component "Namespace operations" "Link, unlink, rename (a new name, a new parent directory, or both) and copy as changes of hierarchy edges, made atomic across objects by two-phase commit. Refuses cycles." "Kotlin" "Namespace,Service" {
         properties {
             kind "service"
-            tests "NSP-02 NSP-05 NSP-06 NSP-08 NSP-12 NSP-16 NSP-17"
-            open "D5 D6"
+            tests "NSP-02 NSP-05 NSP-06 NSP-08 NSP-12 NSP-16"
+            open "D5"
         }
     }
 
-    deleteJob = component "Delete job" "Deletes an object or a subtree: removes the last path, keeps descendants that are still reachable from elsewhere and reports them, and runs as a resumable, repeatable job." "Kotlin" "Namespace,Service" {
+    deleteOps = component "Delete" "Deletes one hierarchy edge or one object. A directory is deleted only when it is empty, and there is no recursive delete. Removing the last path to a file keeps the file, reachable by its tags and inode." "Kotlin" "Namespace,Service" {
         properties {
             kind "service"
             tests "NSP-13 NSP-14 NSP-15"
-            open "D8"
         }
     }
 
     namespaceOps -> pathResolver "Resolves paths with"
-    deleteJob -> pathResolver "Finds other paths to descendants with"
-    deleteJob -> namespaceOps "Removes edges through"
+    deleteOps -> namespaceOps "Removes edges through"
 }

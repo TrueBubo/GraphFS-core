@@ -118,9 +118,8 @@ in [`FileBalancing/README.md`](../FileBalancing/README.md).
 ## Recommendation
 
 Kotlin for the node, with one exception decided now: **the storage engine in Rust**. This departs
-from the consultations, which started everything in Kotlin, so it is open decision D16 in the
-[architecture](architecture/README.md#open-decisions). The [C4 model](architecture/README.md)
-already has it this way (rule 8 there).
+from the consultations, which started everything in Kotlin. It was decided on 2026-12-13 (D16), and
+the [C4 model](architecture/README.md) has it this way (rule 8 there).
 
 ### Component by component
 
@@ -130,23 +129,23 @@ group up.
 | group | components | language | why |
 |---|---|---|---|
 | 2 Storage | `blockDevice` | **Rust** | Raw devices, O_DIRECT, aligned buffers and io_uring: the byte-level I/O where Rust gains most. The JDK has no io_uring, and FFM gives no help with layouts. |
-| 2 Storage | `superblock`, `wal`, `allocator`, `inodeTable`, `contentStore`, `listStore`, `deferredWrites` | **Rust** | Fixed on-disk layouts, checksums and crash-safe ordering of writes. They are the only users of `LocalInode`, `DiskId` and `DiskAddress`, which then never reach Kotlin. They are tested alone at level C, with `cargo test` on a test disk that crashes and tears writes. |
-| 2 Storage | `kvStore` | **Rust** | RocksDB is C++ either way. `deferredWrites` stages its writes there, and a library belongs to one component (ARC-01), so it sits in the engine. `localTagIndex` and `geoIndex` reach it across the boundary. |
+| 2 Storage | `superblock`, `wal`, `allocator`, `inodeTable`, `contentStore`, `deferredWrites` | **Rust** | Fixed on-disk layouts, checksums and crash-safe ordering of writes. They are the only users of `LocalInode`, `DiskId` and `DiskAddress`, which then never reach Kotlin. They are tested alone at level C, with `cargo test` on a test disk that crashes and tears writes. |
+| 2 Storage | `kvStore` | **Rust** | RocksDB is C++ either way. `deferredWrites` stages its writes there, `objectStore` keeps tags, relationship ends and edges there, and a library belongs to one component (ARC-01), so it sits in the engine. `localTagIndex` and `geoIndex` reach it across the boundary. |
 | 2 Storage | `objectStore` | Kotlin | The port the upper groups use. Its `memory` variant serves early work and the simulator; its `disk` variant is a thin FFM binding to the engine. |
 | 1 Runtime | `runtime`, `transport`, `wire`, `timeSync`, `telemetry` | Kotlin | The seam the simulator replaces, so it must be in the simulator's language. `kotlinx.serialization` in `wire` rejects node-local fields at compile time (ARC-05); Netty and the Prometheus client are Java libraries. |
 | 3 Algorithms | `hashRing`, `crdt`, `sketches` | Kotlin | Pure functions called on hot paths by Kotlin components. A call into Rust for each ring lookup or sketch update would cost more than it saves; primitive arrays keep them allocation-free, as in `DemandPlacer`. |
 | 4 Cluster | `membership`, `topology`, `ringOwnership`, `clusterConfig` | Kotlin | State machines run by the simulator at level S. `membership` too, despite MEM-05: a Rust heartbeat thread keeps running while the JVM is paused for GC, so it would hide the pause from the cluster instead of removing it. ZGC is the fix. |
-| 5 Replication | `raftCore`, `raftLog`, `raftHost`, `consistency`, `twoPhaseCommit`, `antiEntropy`, `changeFeed`, `jobRunner` | Kotlin | The protocols that level S exists to test: seeded, replayable runs need them in the simulator's language. If D12 picks a Raft library, Apache Ratis and SOFAJRaft are on the JVM. |
+| 5 Replication | `raftCore`, `raftLog`, `raftHost`, `consistency`, `twoPhaseCommit`, `antiEntropy`, `changeFeed`, `jobRunner` | Kotlin | The protocols that level S exists to test: seeded, replayable runs need them in the simulator's language. The Raft library (D12) is on the JVM, such as Apache Ratis, SOFAJRaft or MicroRaft. |
 | 6 Placement | `adaptivePlacer` | Kotlin | It is `FileBalancing`: already Kotlin, tested and measured on three datasets. A port would first have to reproduce those results. |
-| 6 Placement | `placementPolicy`, `simplePlacer`, `accessStats`, `repair`, `mover` | Kotlin | The port and the state machines around the placer, run at level S. |
+| 6 Placement | `accessStats`, `repair`, `mover` | Kotlin | The state machines around the placer, run at level S. |
 | 6 Placement | `bulkTransfer` | Kotlin | A state machine (resuming, checksums) tested at level S. The bytes it moves stay in native buffers between the engine and Netty, so Rust would add nothing to the data path. |
 | 7 Indexes | `indexCatalog`, `partitioning`, `indexRouter`, `indexChunk`, `indexSpi`, `geoIndex`, `localTagIndex` | Kotlin | Read by the Kotlin query code on every request; a call into Rust per lookup would cost more than it saves. `geoIndex` and `localTagIndex` keep their tables in `kvStore` across the boundary, in batched calls. |
 | 7 Indexes | `btreeStore` | Kotlin | LMDB is C either way, and lmdbjava reads its memory-mapped pages without copying. |
 | 7 Indexes | `vectorIndex` | Kotlin | JVector, the planned vector index, is Java only. |
 | 8 Index upkeep | `chunkSplitMove`, `indexReplication`, `indexBuilder`, `indexAdvisor` | Kotlin | Splits through Raft learners and CRDT merges are distributed protocols, tested at level S. |
 | 9 Objects | `idAllocator`, `objectStateMachine`, `objectService`, `locator` | Kotlin | The replicated state of an object implements the StateMachine port of `raftCore` and runs at level S. Most open decisions (D1 to D10) change this code, and in Kotlin such a change stays local. |
-| 10 Content and metadata | `contentService`, `chunking`, `tagService`, `schemaValidator`, `relationshipService` | Kotlin | Domain logic with no byte-level work, shaped by open decisions (D3, D4, D13); content passes through as native buffers. |
-| 11 Namespace | `pathResolver`, `namespaceOps`, `deleteJob` | Kotlin | Domain logic with no byte-level work, shaped by open decisions (D5 to D8). |
+| 10 Content and metadata | `contentService`, `chunking`, `tagService`, `schemaValidator`, `relationshipService` | Kotlin | Domain logic with no byte-level work, shaped by the open decision D3; content passes through as native buffers. |
+| 11 Namespace | `pathResolver`, `namespaceOps`, `deleteOps` | Kotlin | Domain logic with no byte-level work, shaped by the open decision D5. |
 | 12 Security | `authn`, `authz`, `grantStore`, `secrets` | Kotlin | No performance pressure; grants are replicated state, tested at level S. |
 | 13 Query | `queryEndpoints`, `queryCoordinator`, `stageRunner`, `mergeSpill`, `queryGuard`, `functionRegistry` | Kotlin | Serves the SPARQL layer, which is built on the JVM (Apache Jena). Stages stream results as plain sequential code on virtual threads, and functions come from plugins. `mergeSpill` spills through `objectStore` in large runs. |
 | 14 Plugins | `pluginSpi`, `pluginHost` | Kotlin | A plugin is a jar that uses the core's own types. Rust has no stable ABI, so plugins would need a C ABI, where the types are lost, or WASM. |
@@ -197,8 +196,8 @@ The engine is a Rust library inside the node's process, called through FFM.
   batches of the `memory` variant. The engine's own recovery is tested at levels C and M only.
 - **Two toolchains.** Cargo next to Gradle, and a C ABI that neither compiler checks. The
   architecture tests check the Rust crates through `cargo metadata` instead of ArchUnit.
-- **People.** It pays off only if someone on the team writes Rust comfortably. If nobody does,
-  decide D16 for Kotlin: the engine stays behind the same port, and a later port stays possible.
+- **People.** It pays off only if someone on the team writes Rust comfortably. The engine stays
+  behind the same port, so it can still be rewritten in Kotlin.
 
 ### Keeping a fuller port possible
 
@@ -210,6 +209,3 @@ The engine is a Rust library inside the node's process, called through FFM.
 - **Revisit the choice** when a measurement shows one of these:
   - a GC pause makes a live node look dead, or GC dominates p99 latency;
   - memory per node goes over the stated minimum;
-  - if D16 was decided for Kotlin: the storage engine is held back by I/O overhead that neither
-    FFM nor an io_uring library removes, such as copies between heap and native memory, or file
-    I/O that blocks the carrier threads of virtual threads.

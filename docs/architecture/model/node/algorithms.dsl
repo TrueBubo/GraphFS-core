@@ -17,10 +17,10 @@ group "3 Algorithms" {
         }
     }
 
-    sketches = component "Sketches" "Independent probabilistic structures, one file each: Bloom filter, invertible Bloom lookup table, count-min sketch, distinct-count estimator." "Kotlin" "Algorithms,Pure" {
+    sketches = component "Sketches" "Independent probabilistic structures, one file each: Bloom filter, count-min sketch, distinct-count estimator." "Kotlin" "Algorithms,Pure" {
         properties {
             kind "pure"
-            tests "IDX-09 IDX-10 IDX-16 PLC-18"
+            tests "IDX-16"
         }
     }
 }

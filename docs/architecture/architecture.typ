@@ -51,7 +51,7 @@
   #h(12pt)
   #box(baseline: 20%, rect(width: 10pt, height: 10pt, stroke: variation)) #h(3pt) variation point: several implementations behind one interface
   #h(12pt)
-  #box(baseline: 20%, rect(width: 10pt, height: 10pt, stroke: rust)) #h(3pt) Rust: the storage engine, called through FFM (D16); the rest is Kotlin
+  #box(baseline: 20%, rect(width: 10pt, height: 10pt, stroke: rust)) #h(3pt) Rust: the storage engine, called through FFM; the rest is Kotlin
 ]
 
 #let keys = (

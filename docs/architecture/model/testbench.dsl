@@ -19,7 +19,7 @@ testBench = softwareSystem "GraphFS test bench" "Runs the test levels of docs/te
             }
         }
 
-        simStorage = component "Sim storage" "The memory variant of objectStore under the simulator's control: a crash keeps only the batches that were acknowledged, and a size limit makes a node's storage fill up. The storage engine itself is tested at levels C and M (D16)." "Kotlin" "Test,Service" {
+        simStorage = component "Sim storage" "The memory variant of objectStore under the simulator's control: a crash keeps only the batches that were acknowledged, and a size limit makes a node's storage fill up. The storage engine itself is tested at levels C and M." "Kotlin" "Test,Service" {
             properties {
                 kind "service"
                 tests "STO-11 THR-03"
@@ -65,7 +65,7 @@ testBench = softwareSystem "GraphFS test bench" "Runs the test levels of docs/te
         }
     }
 
-    engineTests = container "Storage engine tests" "The storage engine's level C tests, in Rust: a test disk with crash points, torn writes and a size limit, under the engine alone (D16)." "Rust, cargo test" "Test" {
+    engineTests = container "Storage engine tests" "The storage engine's level C tests, in Rust: a test disk with crash points, torn writes and a size limit, under the engine alone." "Rust, cargo test" "Test" {
         properties {
             tests "STO-01 STO-02 STO-03 STO-04 STO-05 STO-06 STO-07 STO-08 STO-09 STO-10 STO-11 STO-14 STO-15 STO-16 STO-17 STO-18 MCL-03 MCL-04 MCL-05"
         }

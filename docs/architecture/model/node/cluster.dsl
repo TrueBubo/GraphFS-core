@@ -14,7 +14,6 @@ group "4 Cluster" {
         properties {
             kind "service"
             tests "PLC-07 PLC-08 PLC-09 PLC-13"
-            open "D14"
         }
     }
 
