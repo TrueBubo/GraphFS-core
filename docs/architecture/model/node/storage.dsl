@@ -1,5 +1,5 @@
 // Group 2, Storage: one node's disk. Node-local: nothing here is sent to another node, and only
-// this group sees LocalInode, DiskId and DiskAddress. Upper groups use `objectStore`.
+// this group sees DiskId and DiskAddress. Upper groups use `objectStore`.
 // Everything below `objectStore` is the storage engine, a Rust library inside the node's process,
 // called through FFM (README.md rule 8).
 
@@ -34,7 +34,7 @@ group "2 Storage" {
         }
     }
 
-    inodeTable = component "Inode table" "The slots holding the headers of the objects this node holds (LocalInode: slot and generation), and the remap entries of objects that left, removed after the retention time." "Rust" "Storage,Service,Rust" {
+    inodeTable = component "Inode table" "Maps the ObjectId of each object this node holds to the disk and the address on it of its header, and keeps the remap entries of objects that left, removed after the retention time." "Rust" "Storage,Service,Rust" {
         properties {
             kind "service"
             tests "INO-02 INO-05 STO-18"
@@ -63,7 +63,7 @@ group "2 Storage" {
         }
     }
 
-    objectStore = component "Object store" "The node's storage as the upper groups see it: create, read and delete an object's header, content ranges, tags, relationship ends and edges, apply a batch of changes atomically, list the objects held, recover after a crash. Variants: in memory (for early work and the simulator), and on disk, which binds to the Rust storage engine through FFM. Its API speaks ObjectIds, versions, byte ranges and batches, so LocalInode, DiskId and DiskAddress never reach Kotlin." "Kotlin" "Storage,Port,Variation point" {
+    objectStore = component "Object store" "The node's storage as the upper groups see it: create, read and delete an object's header, content ranges, tags, relationship ends and edges, apply a batch of changes atomically, list the objects held, recover after a crash. Variants: in memory (for early work and the simulator), and on disk, which binds to the Rust storage engine through FFM. Its API speaks ObjectIds, versions, byte ranges and batches, so DiskId and DiskAddress never reach Kotlin." "Kotlin" "Storage,Port,Variation point" {
         properties {
             kind "port"
             variants "memory, disk (the Rust engine, through FFM)"
@@ -81,7 +81,7 @@ group "2 Storage" {
     contentStore -> allocator "Allocates and frees extents with"
     contentStore -> blockDevice "Reads and writes blocks on"
     inodeTable -> superblock "Finds the inode table through"
-    inodeTable -> blockDevice "Reads and writes header slots on"
+    inodeTable -> blockDevice "Reads and writes headers and its entries on"
     wal -> superblock "Finds the ring through"
     wal -> blockDevice "Appends and reads entries on"
     allocator -> superblock "Finds the free-space map through"

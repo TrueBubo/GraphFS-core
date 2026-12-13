@@ -16,7 +16,7 @@ dynamic node "D1-CreateFile" "Creating /projects/x/data.csv with DCAT-AP tags an
     tagService -> schemaValidator "Are the mandatory DCAT-AP properties there?"
     tagService -> objectService "Commit the tags"
     objectService -> consistency "At QUORUM"
-    consistency -> raftHost "Commit on 2 of 3: metadata version 2"
+    consistency -> raftHost "Commit on 2 of 3: tag version 2"
     indexRouter -> changeFeed "New object f81d… at 1.3.4, and its tags"
     indexRouter -> indexChunk "Add the inode index entry and the tag entries, at the eventual level"
     autoLayout lr

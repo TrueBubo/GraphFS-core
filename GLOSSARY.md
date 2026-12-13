@@ -20,16 +20,15 @@ A group of **Nodes** that can fail together, such as a rack or a site.
 ## Objects
 
 **Object**:
-Anything in the graph with its own **Replicas**: a **File**, a **Directory**, an **Entity**, a
-**Chunk** or an **Index chunk**.
+Anything in the graph with its own **Replicas**: a **File**, an **Entity**, a **Chunk** or an
+**Index chunk**.
 _Avoid_: node, vertex, inode, record
 
 **File**:
-An **Object** that holds content.
-
-**Directory**:
-An **Object** whose children are reached through **Hierarchy edges**. A directory has no content.
-_Avoid_: folder, node
+An **Object** that can hold content and have children, reached through **Hierarchy edges**.
+Either can be empty. A file with children is informally called a directory, but it is the same
+kind of object.
+_Avoid_: folder, node; "directory" as a separate kind
 
 **Entity**:
 An **Object** that stands for a thing outside the file system, such as a project or a person, so
@@ -51,9 +50,6 @@ _Avoid_: inode number
 Where an **Object** is now: its **Replica set** and its **Object ID**. It goes stale when the
 object's replicas change.
 
-**Local inode**:
-Where one **Node** keeps an **Object** on its own disk. It means nothing on any other node.
-
 **Replica**:
 One copy of an **Object** on one **Node**.
 
@@ -68,12 +64,12 @@ _Avoid_: move, relocation
 ## Namespace
 
 **Hierarchy edge**:
-A link from a **Directory** to a child **Object**, carrying the child's **Name** in that directory.
-An object can have hierarchy edges from many directories.
+A link from a parent **File** to a child **Object**, carrying the child's **Name** under that
+parent. An object can have hierarchy edges from many parents.
 
 **Name**:
 One component of a **Path**. It belongs to a **Hierarchy edge**, not to the **Object**, so one
-**File** can have a different name in each **Directory**.
+**File** can have a different name under each parent.
 _Avoid_: filename
 
 **Path**:
@@ -82,7 +78,7 @@ and a path is never its identity.
 _Avoid_: location
 
 **Rename**:
-A change of a **Hierarchy edge**: a new **Name**, a new parent **Directory**, or both. The
+A change of a **Hierarchy edge**: a new **Name**, a new parent **File**, or both. The
 **Object** itself, its **Replicas** and its **Provenance layer** stay as they are.
 _Avoid_: move, mv
 
